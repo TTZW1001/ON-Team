@@ -1,0 +1,20 @@
+# 第三方来源与许可边界
+
+本项目通过独立适配层调用第三方算法；保留所用上游源码及许可，精简未参与构建的目录。完整许可证保留在各检出内。以下说明不替代完整许可证，也不授予游戏内容或官方服务访问权限。
+
+| 组件 | 固定版本/来源 | 源码许可 |
+|---|---|---|
+| ournotes-deck / ournotes-sim / ournotes-search | `79323938022a1a586e259376de5fb60c6c688c8b`，https://github.com/empty-sekai/ournotes-deck | MIT OR Apache-2.0，保留原 LICENSE-MIT / LICENSE-APACHE |
+| nnnotes 0.3.0（公开数据投影、谱面及歌曲时长元数据读取） | `3bf0cd4dffe3ed61af332249c0d26c7cc5614e15`，https://github.com/MetaSekaiLab/nnnotes | MIT；原源码未修改，相关许可随包保留 |
+| NumPy 1.26.4 / PyCryptodome 3.23.0 / Pillow 10.4.0 / PyYAML 6.0.3 / setuptools | nnnotes 导入所需的本机运行依赖 | BSD、公共领域/BSD、HPND/MIT 等各自许可；完整声明在 resources/licenses 下 |
+| OtoNote（格式与工具研究） | `6140b80cb515c518a754b29ee79ae90400113bb5`，https://github.com/stonesver/otonote | MIT |
+| Vue、Vite、TypeScript 与构建依赖 | `web/package-lock.json` 固定安装解析结果 | 各依赖 LICENSE；Vue/Vite 为 MIT、TypeScript 为 Apache-2.0 |
+| psutil 7.2.2 | `local_app/requirements.txt` | BSD-3-Clause |
+| WanaKana 5.3.1 | https://github.com/WaniKani/WanaKana ，锁定于 `web/package-lock.json` | MIT；仅将公开假名机械转写为罗马音，不推断汉字读法或翻译 |
+| Tauri 2.12.5 / wry / tao / Tauri CLI 2.12.4 | `desktop/src-tauri/Cargo.lock`、`desktop/package-lock.json` | MIT OR Apache-2.0 等各自许可；完整声明随包保留 |
+| CPython 3.12.6 / psutil 7.2.2 | 通过 PyInstaller 6.19.0 打包本机数据适配层 | Python PSF 及附带组件许可、BSD-3-Clause；PyInstaller 采用其完整 GPL 与 bootloader exception 声明 |
+
+
+随包 resources/licenses 收录许可文本、部分对应源码与组件清单。第三方 Rust 引擎位于 third_party/ournotes-deck，资料投影使用 third_party/nnnotes。登录桥和养成解码所用 MIT 来源及修改见 p5/NOTICE.md。安装钩子参考同作者 GBP-Team 的安装保护。
+
+游戏 Master、曲谱、图片及名称权利归原权利方。运行时按需访问 Moenotes 和 Haneoka 数据源，不将游戏数据、图像、SDK 配置或账号组件运行时随包分发。Logo 为项目方提供的原图，仅转换为 Windows 多尺寸图标，公开使用权待确认。旧版许可证清单仍需按最终锁文件逐项复核，未签署公开发布结论。

@@ -1,0 +1,100 @@
+# nnnotes configuration. `nnnotes config init` writes this template to ./nnnotes.toml (`--user`: the per-user file,
+# read from any directory; `nnnotes config path` shows where the commands look). Fill in the values.
+# Every value is empty here: nnnotes has no built-in keys, server addresses or data paths, and an empty value
+# counts as unset. Each setting can also be given as an environment variable NNNOTES_<SECTION>_<KEY>
+# (e.g. NNNOTES_BUNDLE_KEY, NNNOTES_SERVERS_TW_CDN); command-line flags override both.
+# Relative paths here are relative to this file. Do not commit a filled-in copy.
+
+[bundle]
+# AES-128 key of the asset bundle encryption, 32 hex digits
+key = ""
+# seed of the per-bundle nonce (SHA-256 of seed + bundle file name), hex
+nonce_seed = ""
+
+[master]
+# Rijndael-256 key of the master data files, 64 hex digits
+key = ""
+# Rijndael-256 CBC initialization vector of the master data files, 64 hex digits
+iv = ""
+
+[catalog]
+# region the commands use: the name of one [servers.<region>] table below (flag --region)
+region = ""
+# catalog language: catalog_<version>_<language>.bin, one of ja, en, zh-Hant, zh-Hans, ko; also the client language of the
+# live start canvas, the story UI and the web model labels (flag --language)
+language = ""
+# optional international resource version (flag --catalog-version); empty: API resource_version when configured,
+# otherwise legacy main. Set main explicitly to inspect the old catalog; JP uses its own version/hash discovery.
+version = ""
+
+# One table per region; add more tables ([servers.<name>]) for other regions.
+[servers.tw]
+# protocol: international or jp (empty: jp for the region named jp, international otherwise)
+provider = ""
+# optional per-region client version; empty: [client] version, else this region's APK versionName
+client_version = ""
+# optional per-region APK, base.apk with adjacent splits, APKS/XAPK, or directory containing base.apk
+apk = ""
+# optional per-region catalog file; JP files use a .source.json sidecar written by `catalog fetch`
+catalog = ""
+# optional per-region international catalog version; overrides [catalog] version, but not --catalog-version
+catalog_version = ""
+# label of the region in the local catalog browser (`nnnotes catalog browse`)
+name = ""
+# CDN base URL of the region: catalogs, bundles, raw audio data and master data are fetched below it
+cdn = ""
+# API root of the region, https://host[:port]: the current master data version (`master version`, `--latest`)
+api = ""
+# catalog languages the local catalog browser lists for the region (also listed in a web site's index), e.g. ["zh-Hant"]
+languages = []
+# decoded master data directory of the region (`nnnotes master decode`); empty: [paths] master
+master = ""
+
+[bootstrap]
+# API root that serves the server list (every region's CDN and API roots, `nnnotes servers`), https://host[:port]
+api = ""
+
+[client]
+# client version sent to the game's API (x-client-version); empty: the versionName of [paths] apk
+version = ""
+
+[paths]
+# catalog .bin file to read instead of downloading; JP source metadata is stored in <file>.source.json
+catalog = ""
+# depot: downloaded game files, the results of the stages by content, catalog versions, run manifests
+# (flag --depot)
+depot = ""
+# decoded master data directory, one <Table>.json per table (`nnnotes master decode`) (flag --master)
+master = ""
+# the game's base.apk: APK-local bundles, player settings, CRI HCA keycode (flag --apk)
+apk = ""
+# ffmpeg executable; empty: ffmpeg on PATH (flag --ffmpeg)
+ffmpeg = ""
+# vgmstream-cli executable; empty: vgmstream-cli on PATH (flag --vgmstream)
+vgmstream = ""
+# Node.js executable for the web build's read-set script; empty: node on PATH (flag --node)
+node = ""
+# ournotes-player checkout (built) or installed package for `nnnotes site build` (flag --player)
+player = ""
+
+[depot]
+# how much of <depot>/downloads (decrypted bundles, raw CDN files) to keep once no command uses the depot: a size such
+# as 20GiB or 500MB, or all; empty: 0 (the last command to end removes them; they are downloaded again when needed)
+downloads = ""
+# a remote of the depot, shared by the machines that use it: s3://<bucket>/<prefix> (S3-compatible object storage,
+# through boto3: pip install 'nnnotes[remote]') or file:///<directory>; the depot reads the contents, results, input
+# identities and runs it lacks from the remote and writes what it adds to it
+remote = ""
+# the endpoint URL of the S3-compatible object storage of the remote; empty: AWS S3
+endpoint = ""
+# the access key id of the object storage; empty: boto3 looks for credentials itself (AWS_ACCESS_KEY_ID, ~/.aws)
+access_key_id = ""
+# the secret access key of the object storage
+secret_access_key = ""
+# the region requests to the object storage are signed for; empty: us-east-1
+signing_region = ""
+
+[export]
+# how `nnnotes export assets` makes the layout files from the depot: auto (a clone where the file system makes them, else
+# a hard link to the read-only depot object, else a copy), clone, hard or copy; empty: auto (flag --link)
+link = ""

@@ -1,0 +1,274 @@
+{
+  "format": "ournotes-reviewed-rule-tables/2",
+  "modelSha256": "b66fb115dbd7e363a1a9e73a02a41a9dc26b246a576c2efef65d7002cad9e23a",
+  "columns": {
+    "MasterEvent": [
+      "_id",
+      "_nameTextId",
+      "_startAt",
+      "_endAt",
+      "_displayEndAt",
+      "_eventType",
+      "_storyChapterId",
+      "_eventItemId",
+      "_isRankingDisabled",
+      "_isMusicRankingDisabled",
+      "_isTotalMusicRankingDisabled",
+      "_liveEventRewardGroup",
+      "_liveEventPointGroup",
+      "_challengeLiveEventRewardGroup",
+      "_challengeLiveEventPointGroup",
+      "_gekisouLiveRankingEventPointGroup",
+      "_gekisouLiveRankingEventRewardGroup",
+      "_musicId",
+      "_imageAsset",
+      "_logoAsset",
+      "_backgroundAsset",
+      "_bannerAsset",
+      "_backgroundVideoAsset",
+      "_carouselHelpId"
+    ]
+  },
+  "optionalEmptyTables": [
+    "MasterArenaMusic"
+  ],
+  "tables": {
+    "MasterSupportSkill": [
+      "15bb08fee9ebb3d4fee32bc0c5658c2b53856d3b4b8d897056e259b3d157fcb4",
+      "a5d4a8e8f6c7b4037de025cda81633dc8d918e908a22c99124eb29c72883b1aa",
+      "a9b57f6e538574c8b6dd5ceb276669d328f34070d228ce27222d460f685de77a"
+    ],
+    "MasterSupportSkillEffect": [
+      "9a97802f1d041c6d646378396adb1184a4c9f08b6cf1ffcc75c49ccf3aeefe9b",
+      "c7701b7c4377d6baa3eb1d8932efb8fdbfb40f01b03301537fcc5ecaf9db9d46",
+      "f73a69adcb61a6f4b2feac755c54bb5b023404f2976481adfc20cee16c9039d6"
+    ],
+    "MasterGekisouSkillEffect": [
+      "41392576dfc9b3ffe1d437e172449d798f51dbc9bee881055ef29a963848d4e0",
+      "c9deb7ecf36ea9194c79e85f0d18e874e443df0279e28e981076f5b6b4a56814"
+    ],
+    "MasterLiveScoreRank": [
+      "572c187d605d5f0fec93360968931cbb139f6e1cd8d188d0e896fe24725491bc",
+      "d55fb31185562e33caa790dc537f95907351b966b46d167976fe971e051506ed",
+      "20e1bc1674b7c58c5d285b76624a468ef0c6d6c2704328c0881bcb32d6f42831",
+      "ae5c952cba3c2271299e2488691f8ff28269d5a445d6b50e21fb808b9e1cd9d6"
+    ],
+    "MasterChallengeLiveEventReward": [
+      "56b0d747fb1502f04c6ea67525bd23a53c3f29995e47ecc3f8a3a2424413ae2d",
+      "0fc8013a224910d2072b02b70833673a64580a78f2e025f640afeb89e8a19e99",
+      "6c96584c182f7ed3213eb55d05212f26597c0aed0c3bd71f269db942a3f7a154",
+      "25033b438cde360f0524af44e16b2dcf84f271c20d09a05ba675a7829efb3f0e"
+    ],
+    "MasterSkillCondition": [
+      "bf665dab52145f9771953348ef5f23565faec1ef4d972b0d0375524593fc7dff",
+      "14c7b9f6838948aacf044598c51d95a7e62924b424a48472e525e0eaa1f924f4"
+    ],
+    "MasterSkillConditionSet": [
+      "906a3ed121d55827d9f085cd5d108e638a602db1ccba6be659d30571f847d751",
+      "991f555235832c77a9981e17b264d51e0e461ffb891099124539b80b0b4a377d"
+    ],
+    "MasterSkillCumulativeCondition": [
+      "4db9e511e4558df81cbde87952dc931b8ee8e7d9cb5c27ea1877b3309f4a986b",
+      "25d954f307e5fd97be9bc12aa11976050602f100f61bfdc49b14f06ef6aff0c6"
+    ],
+    "MasterLeaderSkillEffect": [
+      "c4305bb0307cf38de442e2d779055d3ec5150a94a7272e43fdb95e9a63bbfd39",
+      "7fd8b5c39bf6934a0208f5e6490abbf358f0e5d60037671bc7481281115cab91",
+      "586f0992026b31b9219d1b2bceba8a3de8217d88042630b9d34e901cdcdd5396",
+      "88bfe3a5d7c7d6901dbac5efb58335724a59ae5de3b12f233a2242991be7a8fb",
+      "bf50ae8cd513ada916674d0ed62cd4d0ada4f7702e4e59dfaa363602ede39c69",
+      "5de676179e3c597813fb33bd676b55c4bed7e33346a632c8eec463a3f51888a0",
+      "a05c3b07dcf13c43410cb71d9a666d54e2a4cd164387cec0624be5613f0a5080"
+    ],
+    "MasterEventAchievementReward": [
+      "d3efa261c9fd5e7cf7bf89a9f4b98e0692aaab04b4ff575e515886894b21fa68",
+      "99ad1018fb7be8c324018ce3532ab3f0273e39eecbba1ed165e04fe09796bc14"
+    ],
+    "MasterEventAchievementLoopReward": [
+      "0bca7632625e473c2bdd92f3deeae9e4b5ec8dd59c61a73b84a80a8e22f39a78",
+      "3ed0feda324605eb96bd93bb6642827cec6a528b7ffdb60528604896dc066729"
+    ],
+    "MasterLiveEventReward": [
+      "bc41d041c638c3a6057c2dcc5581c6525077b223e81ac6f36c6596d9d9e1d5d0",
+      "25faabd4ec933b11076e248a9ec52c505dca669269d8383335264212032f6738"
+    ],
+    "MasterLiveEventPoint": [
+      "a46ad727039d1ec10dbc247e8d57d552cc7ba5fcb3fd66504debc8cc1ae2bcda"
+    ],
+    "MasterLiveSkill": [
+      "94db9ee6ea3e43d9b795da13fc06c89fe1a3078b2e0f678b1ea1063fe82bf72f"
+    ],
+    "MasterLiveSkillEffect": [
+      "c63ff2460e9db446d35636d22a5b811a053acbc9ae124462d2a4ca022d92bda9"
+    ],
+    "MasterLiveSettings": [
+      "082d152293a67c5cd0ad2a6cdaa5d082fea0d6076b670f11056d158e3e28227f"
+    ],
+    "MasterChallengeMusic": [
+      "106ba002e08cf1008462474592b37a913a50a1672f77a94885610826aa0ae7da",
+      "c5725f3dd0fbce04eb106c981af398f1d4e1c73ff184978c9d46d3fffaa11a3f",
+      "5a62925aee9c0275f0bc6c38226404042ad5917a83833dadaf0113e71a5f6802"
+    ]
+  },
+  "extensions": {
+    "MasterLeaderSkillEffect": {
+      "_id": "positive",
+      "_leaderSkillID": "integer",
+      "_effectValue": "integer"
+    },
+    "MasterChallengeMusic": {
+      "_id": "positive",
+      "_eventId": "integer",
+      "_liveMusicId": "integer",
+      "_rankingRewardGroup": "integer"
+    },
+    "MasterLiveScoreRank": {
+      "_id": "positive",
+      "_group": "integer",
+      "_requiredScore": "integer",
+      "_battleLiveRequiredScore": "integer"
+    },
+    "MasterEventAchievementReward": {
+      "_id": "positive",
+      "_eventId": "integer",
+      "_eventPoint": "integer",
+      "_rewardIds": "ids"
+    },
+    "MasterEventAchievementLoopReward": {
+      "_id": "positive",
+      "_eventId": "integer",
+      "_loopStartEventPoint": "integer",
+      "_loopEventPoint": "integer",
+      "_rewardIds": "ids"
+    },
+    "MasterLiveEventReward": {
+      "_id": "positive",
+      "_eventGroup": "integer",
+      "_resourceId": "integer",
+      "_resourceCount": "integer"
+    },
+    "MasterChallengeLiveEventReward": {
+      "_id": "positive",
+      "_eventGroup": "integer",
+      "_resourceId": "integer",
+      "_resourceCount": "integer"
+    },
+    "MasterSkillCondition": {
+      "_id": "positive"
+    },
+    "MasterSkillConditionSet": {
+      "_id": "positive",
+      "_group": "positive",
+      "_conditionIds": "ids"
+    },
+    "MasterSkillCumulativeCondition": {
+      "_id": "positive"
+    },
+    "MasterLiveSkill": {
+      "_id": "positive"
+    },
+    "MasterLiveSkillEffect": {
+      "_id": "positive",
+      "_liveSkillID": "positive",
+      "_level": "positive",
+      "_effectValue": "integer",
+      "_maxEffectValue": "integer"
+    },
+    "MasterSupportSkill": {
+      "_id": "positive"
+    },
+    "MasterSupportSkillEffect": {
+      "_id": "positive",
+      "_supportSkillID": "positive",
+      "_level": "positive",
+      "_effectValue": "integer",
+      "_maxEffectValue": "integer"
+    },
+    "MasterGekisouSkill": {
+      "_id": "positive"
+    },
+    "MasterGekisouSkillEffect": {
+      "_id": "positive",
+      "_gekisouSkillID": "positive",
+      "_level": "positive",
+      "_effectValue": "integer",
+      "_maxEffectValue": "integer"
+    },
+    "MasterGekisouSupportSkill": {
+      "_id": "positive"
+    },
+    "MasterGekisouSupportSkillEffect": {
+      "_id": "positive",
+      "_gekisouSupportSkillID": "positive",
+      "_level": "positive",
+      "_effectValue": "integer",
+      "_maxEffectValue": "integer"
+    },
+    "MasterSkillTarget": {
+      "_id": "positive"
+    },
+    "MasterLiveEventPoint": {
+      "_id": "positive",
+      "_group": "positive",
+      "_value": "integer"
+    },
+    "MasterChallengeLiveEventPoint": {
+      "_id": "positive",
+      "_group": "positive",
+      "_value": "integer"
+    }
+  },
+  "calculationKeys": {
+    "MasterParameter": [
+      "music_type_base_bonus_rate",
+      "music_tag_base_bonus_rate",
+      "type_link_base_bonus_rate",
+      "live_skip_result_score_rank"
+    ]
+  },
+  "cardEffects": {
+    "MasterLeaderSkillEffect": {
+      "kind": "members",
+      "key": "_leaderSkillID",
+      "cardFields": [
+        "_leaderSkillID"
+      ]
+    },
+    "MasterLiveSkillEffect": {
+      "kind": "members",
+      "key": "_liveSkillID",
+      "cardFields": [
+        "_liveSkillID"
+      ],
+      "definition": "MasterLiveSkill"
+    },
+    "MasterSupportSkillEffect": {
+      "kind": "snaps",
+      "key": "_supportSkillID",
+      "cardFields": [
+        "_supportSkillId01",
+        "_supportSkillId02"
+      ],
+      "definition": "MasterSupportSkill"
+    },
+    "MasterGekisouSkillEffect": {
+      "kind": "members",
+      "key": "_gekisouSkillID",
+      "cardFields": [
+        "_gekisouSkillID"
+      ],
+      "definition": "MasterGekisouSkill",
+      "arenaOnly": true
+    },
+    "MasterGekisouSupportSkillEffect": {
+      "kind": "snaps",
+      "key": "_gekisouSupportSkillID",
+      "cardFields": [
+        "_gekisouSupportSkillId01",
+        "_gekisouSupportSkillId02"
+      ],
+      "definition": "MasterGekisouSupportSkill",
+      "arenaOnly": true
+    }
+  }
+}

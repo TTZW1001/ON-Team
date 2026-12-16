@@ -1,0 +1,4 @@
+export interface Difference {key:string;name:string;character?:string;field:string;before:unknown;imported:unknown;conflict:boolean}
+export interface ReviewRecord {key:string;name:string;kind:string;id:number;fields:{key:string;label:string;suggested:number|null;current:number|null;choices:number[]}[]}
+export interface LibraryUpdated {updated:true;message:string;account:import('./types').Account;changes:{rows:Difference[];added:{members:number;snaps:number};retained:{members:number;snaps:number};conflicts:number};skipped:{kind:string;id:number;reason:string}[]}
+export interface LibraryPreview {id:string;name:string;rows:Difference[];added:{members:number;snaps:number};retained:{members:number;snaps:number};fileCounts:{members:number;snaps:number};conflicts:number;notice:string;problem:string|null;canCommit?:boolean;manualReconciled?:boolean;rawReview?:{checks:string[];records:ReviewRecord[]}}

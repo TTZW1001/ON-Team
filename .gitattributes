@@ -1,0 +1,6 @@
+* text=auto eol=lf
+third_party/** -text
+p5/auth_runtime/** -text
+*.png binary
+*.ico binary
+*.crate binary

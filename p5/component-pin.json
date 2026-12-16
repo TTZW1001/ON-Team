@@ -1,0 +1,11 @@
+{
+  "commit": "1c423fcd0d9cc67227a3f08b665290cdad8fa169",
+  "version": "v0.1.0-alpha.3",
+  "files": {
+    "tools/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "tools/growth_export.py": "e9c092633e2b66f57f38f29b49a64476b6fb4297892dabe188f8169ba59c5033",
+    "tools/growth_levels.py": "7a0623c8166c5cd7262fd7aeee640e909bbaf455001d4791cc9ca9e17f855fbd",
+    "tools/growth_login.py": "3b6b61114b4a34fb0e4fe89f62284cb2081bdcb6070e5d2bf6ade430ee7ee19a"
+  },
+  "runtimeManifestSha256": "d84faa091ec0a71b1d295f64a526841b11ac7196e99744c046b826de499d656f"
+}

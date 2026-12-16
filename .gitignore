@@ -1,0 +1,15 @@
+target/
+build/
+release/
+node_modules/
+dist/
+__pycache__/
+.pytest_cache/
+desktop/src-tauri/gen/
+*.log
+.env*
+artifacts/
+*.xml
+*.env
+*.pem
+*.key

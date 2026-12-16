@@ -1,0 +1,13 @@
+[package]
+name = "ournotes-p0-probe"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+ournotes-sim = { path = "../../third_party/ournotes-deck/crates/ournotes-sim" }
+ournotes-search = { path = "../../third_party/ournotes-deck/crates/ournotes-search" }
+serde_json = { version = "1", features = ["arbitrary_precision", "raw_value"] }
+sha2 = "0.10"
+
+[profile.release]
+debug = 1
