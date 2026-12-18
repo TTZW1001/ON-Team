@@ -5,16 +5,14 @@ from local_app.data import Catalog,ROOT,P1
 def prepare():
     import shutil
     from local_app.updates import Store
-    from local_app.desktop import BASE_FILES,checked,REPLAY,META,download
+    from local_app.desktop import Desktop
     if P1.resolve()!=(ROOT/'build/baseline').resolve():
         raise ValueError('Tests require the dedicated local baseline directory')
-    for name,(digest,limit) in BASE_FILES.items():
-        path=P1/name
-        if not path.exists():
-            raw,_,_=download(REPLAY+'deck-data.json' if name.endswith('deck-data.json') else META,limit)
-            checked(raw,digest,limit)
-            path.parent.mkdir(parents=True,exist_ok=True)
-            path.write_bytes(raw)
+    if not (P1/'public/deck-data.json').exists() or not any((P1/'public'/n).exists() for n in ('team-builder.json','display-receipt.json')):
+        import tempfile
+        P1.parent.mkdir(exist_ok=True,parents=True)
+        with tempfile.TemporaryDirectory(dir=P1.parent) as home:
+            Desktop(home,'unused.exe').baseline(refresh=False)
     fixture=ROOT/'build/test/p29-trial/generated'
     if (fixture/'deck-data.json').exists():
         destination=ROOT/'build/test/synthetic-datasets'

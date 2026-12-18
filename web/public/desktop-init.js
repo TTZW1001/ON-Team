@@ -50,6 +50,9 @@ function render(state) {
   const error = localError || state.error
   hide('error-box', !error || busy)
   $('error').textContent = error || ''
+  const initializing = ['manual','login','download'].includes(lastRequest?.action)
+  $('error-box').querySelector('h2').textContent = initializing ? '游戏资料尚未准备好' : '这次还没导入成功'
+  hide('replace', initializing)
   hide('retry', !lastRequest)
   $('status').textContent = state.message
   $('home').textContent = state.home

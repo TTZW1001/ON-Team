@@ -34,6 +34,16 @@ def song_names(titles, music_id):
             return title, original
     return original or f'歌曲 #{music_id}', original
 
+def display_metadata(raw,identity,expected):
+    if len(raw)>12*1024**2 or digest(raw)!=expected:raise ValueError("名称资料摘要不符")
+    meta=json.loads(raw)
+    if not isinstance(meta,dict) or not isinstance(identity,dict) or meta.get('identity')!=identity or not re.fullmatch(r'r-[0-9a-f]{20}',str(identity.get('releaseId'))) or not identity.get('sourceId'):
+        raise ValueError("名称资料发布身份不一致")
+    check_metadata(meta)
+    # Never apply another release's arena rules to the baseline deck.
+    meta.pop('arena',None)
+    return meta
+
 class Catalog:
     def __init__(self,bundle=None):
         self.path=DATA if bundle is None else Path(bundle)/"deck-data.json"
@@ -81,14 +91,25 @@ class Catalog:
         self.tables={name:[dict(zip(table["columns"],row)) for row in table["rows"]]
                      for name,table in self.data["master"].items()}
         self._edit_rules={}
-        metadata_raw=((P1/"public/team-builder.json") if bundle is None else Path(bundle)/"metadata.json").read_bytes()
-        expected="014f3666eb3ff124687a0b8fbf07e1037d3f47e0f6c48a39fe797cadcc5ede0f" if bundle is None else self.manifest["metadataSha256"]
-        if digest(metadata_raw)!=expected:
-            raise ValueError("名称资料摘要不符，请恢复 P1 已审核元数据")
-        self.metadata_sha=expected
-        meta=json.loads(metadata_raw)
-        check_metadata(meta)
-        self.identity=meta["identity"]
+        path=P1/"public/team-builder.json" if bundle is None else Path(bundle)/"metadata.json"
+        if bundle is None and not path.exists():
+            meta={}
+            self.metadata_sha=None
+            try:
+                receipt=json.loads((P1/'public/display-receipt.json').read_bytes())
+                raw=(P1/'public/display.json').read_bytes()
+                meta=display_metadata(raw,receipt['identity'],receipt['sha256'])
+                self.metadata_sha=receipt['sha256']
+            except (OSError,ValueError,KeyError,TypeError):
+                pass  # Display-only cache. Master IDs remain available without names.
+        else:
+            metadata_raw=path.read_bytes()
+            expected="014f3666eb3ff124687a0b8fbf07e1037d3f47e0f6c48a39fe797cadcc5ede0f" if bundle is None else self.manifest["metadataSha256"]
+            if digest(metadata_raw)!=expected:raise ValueError("名称资料摘要不符，请恢复 P1 已审核元数据")
+            self.metadata_sha=expected
+            meta=json.loads(metadata_raw)
+            check_metadata(meta)
+        self.identity=meta.get("identity",{})
         self.media={}
         if self.manifest is not None and self.manifest["identity"]!=self.identity:raise ValueError("元数据发布身份不一致")
         self.playable={r['_id'] for r in self.tables['MasterCharacter'] if r['_isNonPlayable'] is False}

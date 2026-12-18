@@ -15,7 +15,7 @@ LABELS={'level':'等级','rank':'觉醒星数','awake':'特训阶段','liveSkill
 
 def thresholds(app):
     """Only pinned public archive data; never use an unmatched cached threshold."""
-    c=app.catalog;identity=c.identity;release=identity['releaseId']
+    c=app.catalog;identity=c.identity;release=identity.get('releaseId')
     if not isinstance(release,str) or not re.fullmatch('r-[a-f0-9]{20}',release):raise ValueError('Invalid public release identity')
     root=app.directory/'public-thresholds';root.mkdir(exist_ok=True)
     if root.is_symlink() or getattr(root.lstat(),'st_file_attributes',0)&0x400:raise ValueError('Unsafe threshold cache')

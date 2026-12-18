@@ -1,7 +1,7 @@
 """Desktop-only first-run bootstrap and explicit, non-destructive P3 migration.
 
 No game data, account fixture, SDK or credentials are part of the frozen program.
-Only the two immutable P1 documents and the pinned reading document are fetched.
+The pinned calculation baseline can start without historical display metadata.
 All subsequent updates use the unchanged conservative P3 updater.
 """
 from __future__ import annotations
@@ -11,6 +11,7 @@ import json
 import os
 from pathlib import Path
 import secrets
+import re
 import shutil
 import sys
 import threading
@@ -18,10 +19,10 @@ from types import SimpleNamespace
 import urllib.request
 import uuid
 from adapters.otonote import InputError
-from local_app.data import Catalog, DATA_SHA, P1
+from local_app.data import Catalog, DATA_SHA, P1, display_metadata
 from local_app.resource import ComputeLease
 from local_app.server import Application, Handler, LocalHTTPServer, atomic
-from local_app.updates import download, NoRedirect, Store, Updater
+from local_app.updates import IDENTITY, download, NoRedirect, Store, Updater
 from local_app.onboarding import SetupError, read_profile, raw_export_summary, explain, item_questions, apply_items, other_issues
 from local_app.reviewed import select_for_import
 from local_app.preferences import Preferences
@@ -35,6 +36,23 @@ OLD_READING_SHA="92a82b3983b80156a760b5bca1c34d105a47d05986306a3d54b4f1fd00fc104
 BASE_FILES={"public/deck-data.json":(DATA_SHA,8*1024**2),"public/team-builder.json":(META_SHA,12*1024**2)}
 BUNDLE_REQUIRED=("deck-data.json","metadata.json","bundle.json")
 BUNDLE_OPTIONAL=("music-build.json","replay-manifest.json","identity.json","game-client-manifest.json","public-build.json","public-master-manifest.json")
+
+def fetch_display(stage):
+    raw,_,_=download(IDENTITY,1024**2)
+    doc=json.loads(raw)
+    if not isinstance(doc,dict) or doc.get('schema')!='haneoka-resource-release-identity-v1' or doc.get('server')!='intl':
+        raise ValueError('区服身份无效')
+    identity={k:doc[k] for k in ('server','releaseId','sourceId')}
+    release=identity['releaseId']
+    if not re.fullmatch(r'r-[0-9a-f]{20}',release):raise ValueError('发布身份无效')
+    raw,headers,_=download(META.split('?')[0]+'?release='+release,12*1024**2)
+    headers={k.lower():v for k,v in headers.items()}
+    if headers.get('x-haneoka-release-id')!=release or headers.get('x-haneoka-source-id')!=identity['sourceId']:
+        raise ValueError('名称资料正在切换版本')
+    sha=hashlib.sha256(raw).hexdigest()
+    display_metadata(raw,identity,sha)
+    (stage/'public/display.json').write_bytes(raw)
+    atomic(stage/'public/display-receipt.json',dict(identity=identity,sha256=sha))
 
 def copy_bundle(source,destination):
     # Historical bundles retain their actual receipts, not invented moving-latest documents.
@@ -87,7 +105,7 @@ class Desktop:
     def state(self):
         with self.lock:
             return {"ready":self.app is not None,"busy":self.busy,"message":self.message,"error":self.error,
-                "token":self.token,"home":str(self.home),"baselineReady":all((P1/name).is_file() for name in BASE_FILES),
+                "token":self.token,"home":str(self.home),"baselineReady":(P1/"public/deck-data.json").is_file(),
                 "phase":self.phase,"step":self.step,"notice":self.notice,
                 'rawImport':None if self.raw_import is None else {k:self.raw_import[k] for k in ('id','counts','existingHome')},
                 "pending":None if self.pending is None else {"id":self.pending["id"],"counts":self.pending["report"]["counts"],"groups":self.pending["groups"],"issues":self.pending["issues"]}}
@@ -136,12 +154,18 @@ class Desktop:
             for name,(digest,maximum) in BASE_FILES.items():
                 old=P1/name
                 if old.is_file() and hashlib.sha256(old.read_bytes()).hexdigest()==digest:raw=old.read_bytes();origin="verified-local"
+                elif name.endswith('team-builder.json') and not (source and (Path(source)/name).is_file()):
+                    if not (P1/'public/display-receipt.json').exists() and source is None:
+                        try:fetch_display(stage)
+                        except (OSError,ValueError,KeyError,TypeError):
+                            self.notice="名称资料暂不可用，部分项目先显示编号。"
+                    continue
                 elif source is not None:
                     path=Path(source)/name
                     if path.is_symlink():raise ValueError("拒绝迁移符号链接")
                     raw=path.read_bytes();origin=str(path)
                 else:
-                    origin=REPLAY+"deck-data.json" if name.endswith("deck-data.json") else META
+                    origin=REPLAY+"deck-data.json"
                     raw,_,_=download(origin,maximum)
                 checked(raw,digest,maximum)
                 path=stage/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(raw)

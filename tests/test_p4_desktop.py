@@ -31,6 +31,41 @@ class DesktopSafetyTests(unittest.TestCase):
             app.baseline()
         self.assertEqual(desktop.hashlib.sha256((self.folder/"baseline/public/deck-data.json").read_bytes()).hexdigest(),desktop.DATA_SHA)
         self.assertFalse((self.folder/"state").exists())
+    def test_cold_start_without_historical_names(self):
+        from local_app import data
+        from urllib.error import HTTPError
+        root=self.folder/'baseline'
+        raw=data.DATA.read_bytes()
+        def transport(address,maximum):
+            if address.endswith('deck-data.json'):return raw,{},0
+            self.assertEqual(address,desktop.IDENTITY)
+            raise HTTPError(address,404,'gone',{},None)
+        app=desktop.Desktop(self.folder,Path("unused.exe"))
+        with patch.object(desktop,'P1',root),patch.object(data,'P1',root),patch.object(data,'DATA',root/'public/deck-data.json'),patch.object(desktop,'download',side_effect=transport),patch.object(desktop.urllib.request,'build_opener') as opener:
+            opener.return_value.open.side_effect=OSError('offline')
+            app.baseline(refresh=False)
+            catalog=data.Catalog()
+            self.assertTrue(catalog.songs and catalog.cards['members'])
+            self.assertFalse(catalog.identity)
+            self.assertNotIn('arena',catalog.metadata)
+
+    def test_display_cache_never_supplies_arena_rules(self):
+        from local_app import data
+        identity=dict(server='intl',releaseId='r-'+'a'*20,sourceId='source')
+        raw=json.dumps(dict(schema='haneoka-team-builder-data-v1',identity=identity,arena={'intl':{}})).encode()
+        doc=json.dumps(dict(schema='haneoka-resource-release-identity-v1',**identity)).encode()
+        headers={'X-Haneoka-Release-Id':identity['releaseId'],'X-Haneoka-Source-Id':identity['sourceId']}
+        (self.folder/'public').mkdir()
+        with patch.object(desktop,'download',side_effect=[(doc,{},0),(raw,headers,0)]) as get:
+            desktop.fetch_display(self.folder)
+            self.assertTrue(get.call_args.args[0].endswith('?release='+identity['releaseId']))
+        headers['X-Haneoka-Source-Id']='another'
+        with patch.object(desktop,'download',side_effect=[(doc,{},0),(raw,headers,0)]):
+            with self.assertRaises(ValueError):desktop.fetch_display(self.folder)
+        self.assertNotIn('arena',data.display_metadata(raw,identity,data.digest(raw)))
+        with self.assertRaises(ValueError):data.display_metadata(raw,identity,'0'*64)
+        with self.assertRaises(ValueError):data.display_metadata(raw,dict(identity,server='jp'),data.digest(raw))
+
     def test_limit_and_invalid_json_fail_closed(self):
         for raw,maximum in [(b'123',2),(b'not json',100)]:
             with self.assertRaises(ValueError):desktop.checked(raw,hashlib.sha256(raw).hexdigest(),maximum)
