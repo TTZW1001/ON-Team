@@ -42,7 +42,7 @@ def atomic(path,value):
     temporary.replace(path)
 
 class Application:
-    def __init__(self,state_dir=None,*,binary=None,worker_args=(),allow_example=True,on_results_ready=None,worker_session=False):
+    def __init__(self,state_dir=None,*,binary=None,worker_args=(),allow_example=True,on_results_ready=None,worker_session=False,image_dir=None):
         self.directory=Path(state_dir or ROOT/"build/test/state").resolve()
         self.directory.mkdir(parents=True,exist_ok=True)
         self.preferences=Preferences(self.directory/'preferences.json')
@@ -82,7 +82,7 @@ class Application:
             self.journal.backup_repair(self.report_path)
             self.journal.commit(journal,self.report_path);self.invalidate()
         self.updater=Updater(self,self.store)
-        self.media=MediaCache(self.directory/"images")
+        self.media=MediaCache(image_dir or self.directory/"images")
         self.library_updates=LibraryUpdates(self);self.export_watch=ExportWatch(self.update_watched)
         self.account_sync=AccountSync(self)
         self.experimental=os.environ.get('OURNOTES_EXPERIMENTAL')=='1'

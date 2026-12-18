@@ -30,6 +30,8 @@ const library = ref<Library>()
 const loading = ref(false)
 const saving = ref(false)
 const batchOpen = ref(false)
+const batch = ref<InstanceType<typeof BatchCards>>()
+function toggleBatch(){batchOpen.value=!batchOpen.value; emit('top')}
 watch(library,(v,old)=>{if(v&&!old&&!v.cards.members.length&&!v.cards.snaps.length)batchOpen.value=true})
 const notice = ref('')
 const error = ref('')
@@ -218,7 +220,11 @@ function saveCard() {
   const fields = Object.fromEntries(changedFields.value.map(f => [f,Number(cardDraft.value[f])]))
   return commit('edit',[{kind:kind.value,id:selected.value.card.id,fields}])
 }
-function turnPage(offset: number) { page.value += offset; emit('top') }
+function turnPage(offset: number) {
+  if(batch.value)batch.value.page+=offset
+  else page.value+=offset
+  emit('top')
+}
 watch([kind,query],() => { page.value = 0 })
 watch(pageCount,count => { page.value = Math.min(page.value,count-1) })
 watch(() => [props.revision,props.datasetId],async ([revision,dataset], [,oldDataset]) => {
@@ -229,7 +235,7 @@ watch(() => [props.revision,props.datasetId],async ([revision,dataset], [,oldDat
   if (hadDrafts) notice.value = '卡库或资料已更新，已重新载入养成。请重新核对未保存的修改。'
 })
 onMounted(load)
-defineExpose({ batchOpen,blocked, saving, dirty, journal, edits, page, pageCount, turnPage, commit, saveDrafts, discardDrafts })
+defineExpose({ batchOpen,batch,toggleBatch,blocked, saving, dirty, journal, edits, page, pageCount, turnPage, commit, saveDrafts, discardDrafts })
 </script>
 <template>
   <div class="library-editor">
@@ -238,13 +244,12 @@ defineExpose({ batchOpen,blocked, saving, dirty, journal, edits, page, pageCount
     <p v-if="!library && !error" role="status">正在读取已拥有卡牌…</p>
     <template v-if="library">
       <section v-show="section === 'cards'" id="growth-panel-cards" role="tabpanel" aria-labelledby="growth-tab-cards">
-        <div class="library-filters">
-          <button :disabled="blocked || dirty" @click="batchOpen=!batchOpen">{{batchOpen?'返回已拥有':'添加与批量管理'}}</button>
-          <label v-if="!batchOpen">卡牌种类<select v-model="kind" :disabled="blocked"><option value="members">成员卡</option><option value="snaps">留影</option></select></label>
-          <label v-if="!batchOpen">查找已拥有卡牌<input v-model="query" type="search" placeholder="名称、角色或 ID" :disabled="blocked"></label>
+        <div v-if="!batchOpen" class="library-filters">
+          <label>卡牌种类<select v-model="kind" :disabled="blocked"><option value="members">成员卡</option><option value="snaps">留影</option></select></label>
+          <label>查找已拥有卡牌<input v-model="query" type="search" placeholder="名称、角色或 ID" :disabled="blocked"></label>
           <span class="small">{{ rows.length }} 张</span>
         </div>
-        <BatchCards v-if="batchOpen" :revision="revision" :disabled="blocked" @changed="emit('changed')" @busy="saving=$event"/>
+        <BatchCards v-if="batchOpen" ref="batch" :image-generation="imageGeneration" :page-size="pageSize" :revision="revision" :disabled="blocked" @changed="notice='';emit('changed')" @busy="saving=$event"/>
         <div v-else class="library-card-list">
           <article v-for="row in visible" :key="kind+row.card.id" class="library-owned">
             <Thumbnail :src="row.card.thumbnail" :alt="row.card.name" :generation="imageGeneration" />

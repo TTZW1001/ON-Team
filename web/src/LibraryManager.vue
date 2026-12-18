@@ -37,6 +37,7 @@ const missing = computed(() => {
   }
   return [...groups]
 })
+const paging = computed(()=>editor.value?.batch ?? editor.value)
 function top() { dialog.value?.scrollToTop() }
 watch([() => props.tab,section],top,{flush:'post'})
 watch(() => props.open,open => {
@@ -102,12 +103,16 @@ function updated(result: LibraryUpdated) {
           <button :disabled="editor.blocked || editor.dirty || !editor.journal.canRedo" @click="editor.commit('redo')">重做</button>
           <button :disabled="editor.blocked || editor.dirty || !editor.journal.modified" @click="editor.commit('restore')">恢复原始养成</button>
         </div>
-        <div v-if="tab === 'edit' && section === 'cards' && editor?.journal && !editor.batchOpen" class="library-footer-group library-pagination" aria-label="卡牌分页">
-          <button :disabled="editor.blocked || editor.page <= 0" @click="editor.turnPage(-1)">上一页</button>
-          <span class="small">{{ editor.page + 1 }} / {{ editor.pageCount }}</span>
-          <button :disabled="editor.blocked || editor.page+1 >= editor.pageCount" @click="editor.turnPage(1)">下一页</button>
+        <div v-if="tab === 'edit' && section === 'cards' && editor?.journal && paging && paging.pageCount > 1" class="library-footer-group library-pagination" aria-label="卡牌分页">
+          <button :disabled="editor.blocked || paging.page <= 0" @click="editor.turnPage(-1)">上一页</button>
+          <span class="small">{{ paging.page + 1 }} / {{ paging.pageCount }}</span>
+          <button :disabled="editor.blocked || paging.page+1 >= paging.pageCount" @click="editor.turnPage(1)">下一页</button>
         </div>
         <div class="library-footer-group library-footer-last">
+          <template v-if="tab==='edit' && section==='cards' && editor">
+            <button :disabled="editor.blocked || editor.dirty" @click="editor.toggleBatch()">{{editor.batchOpen?'已拥有':'添加与管理'}}</button>
+            <button v-if="editor.batch?.selected.length" class="primary" :disabled="editor.blocked" @click="editor.batch.proceed()">{{editor.batch.verb}} {{editor.batch.selected.length}} 张</button>
+          </template>
           <button v-if="tab === 'file' && state.account.canUndoFileUpdate"
             :disabled="locked || importing || !state.account.fileUpdateUndoable" @click="file?.undo()">撤销上次卡库更新</button>
           <button v-if="tab === 'account' && login?.available" type="submit" class="primary" form="library-login-form"

@@ -1,4 +1,4 @@
-"""Public thumbnail cache: one I/O worker, no image transforms and no bulk fetching."""
+"""Public thumbnail cache: foreground requests take priority over background card downloads."""
 from __future__ import annotations
 import hashlib
 import json
@@ -15,8 +15,8 @@ import zlib
 
 KEY=re.compile(r"^[0-9a-f]{64}$")
 MAX_FILE=2*1024*1024
-MAX_BYTES=64*1024*1024
-MAX_FILES=256
+MAX_BYTES=128*1024*1024
+MAX_FILES=512
 
 def reference(path,identity):
     if not isinstance(path,str):return None
@@ -95,6 +95,7 @@ class MediaCache:
         ordered=sorted(self.entries,key=lambda k:self.entries[k]["access"])
         for index,key in enumerate(ordered):self.entries[key]["access"]=index-len(ordered)
         self.trim()
+        self.warm={};self.helper=None;self.preload_errors=0
         self.thread=threading.Thread(target=self.work,daemon=True);self.thread.start()
     def stats(self):
         with self.lock:
@@ -141,10 +142,29 @@ class MediaCache:
             if fallback is not None:return 200,fallback
             if until>now and not temporary:return 404,{"error":"图片暂不可用，已显示占位"}
             return 202,{"retryAfterMs":2000 if self.backoff>now or until>now or key not in self.pending else 800}
+    def preload(self,catalog):
+        with self.lock:
+            # Queue card art only. Visible rows always use the foreground queue.
+            refs=[catalog.media[url.rsplit('/',1)[-1]] for group in catalog.cards.values()
+                  for card in group.values() if (url:=card.get('thumbnail'))]
+            self.preload_errors=0
+            self.warm={r['key']:r for r in reversed(refs) if r['key'] not in self.entries}
+            if self.warm and not self.helper:
+                self.helper=threading.Thread(target=self.work,daemon=True)
+                self.helper.start()
+
     def work(self):
         while not self.stop.is_set():
-            try:ref,generation=self.queue.get(timeout=.2)
-            except queue.Empty:continue
+            background=False
+            try:ref,generation=self.queue.get(timeout=.1)
+            except queue.Empty:
+                with self.lock:
+                    if not self.warm or self.backoff>time.monotonic():continue
+                    background=True
+                    key,ref=self.warm.popitem()
+                    if key in self.entries or key in self.pending or key in self.failures:continue
+                    generation=self.generation
+                    self.pending[key]=generation
             key=ref["key"]
             with self.lock:
                 if generation!=self.generation:continue
@@ -169,10 +189,13 @@ class MediaCache:
                     self.entries[key]=dict(meta,receiptBytes=len(receipt),access=time.monotonic(),saved=body.stat().st_mtime_ns,
                                            assetPath=media_path)
                     self.failures.pop(key,None);self.downloads+=1
+                    self.preload_errors=0
             except (OSError,ValueError) as error:
                 with self.lock:
                     if generation==self.generation:
                         code=error.code if isinstance(error,urllib.error.HTTPError) else None
+                        if background:self.preload_errors+=1
+                        if code in (401,403) or self.preload_errors>=3:self.warm.clear()
                         retryable=(code is not None and (code in (408,429) or code>=500)) or (code is None and isinstance(error,OSError))
                         self.failures[key]=(time.monotonic()+(8 if retryable else 120),retryable)
                         if len(self.failures)>256:self.failures.pop(next(iter(self.failures)))
@@ -185,7 +208,7 @@ class MediaCache:
                     if self.pending.get(key)==generation:self.pending.pop(key,None)
     def clear(self):
         with self.lock:
-            self.generation+=1;self.pending.clear();self.failures.clear();self.backoff=0
+            self.warm.clear();self.generation+=1;self.pending.clear();self.failures.clear();self.backoff=0
             while True:
                 try:self.queue.get_nowait()
                 except queue.Empty:break
@@ -194,4 +217,6 @@ class MediaCache:
                 if KEY.fullmatch(p.stem) and p.suffix in (".png",".json",".tmp") and not p.is_symlink():p.unlink()
             self.entries.clear()
             return self.stats()
-    def close(self):self.stop.set()
+    def close(self):
+        self.stop.set()
+        if self.helper:self.helper.join(.25)

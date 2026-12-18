@@ -16,6 +16,24 @@ class DesktopSafetyTests(unittest.TestCase):
         self.folder=self.base/uuid.uuid4().hex;self.folder.mkdir()
     def tearDown(self):
         self.folder.resolve().relative_to(self.base);shutil.rmtree(self.folder)
+    def test_only_pristine_login_placeholder_returns_to_welcome(self):
+        from local_app.manual import blank
+        from local_app.cultivation import create
+        state=self.folder/'state'
+        state.mkdir()
+        app=desktop.Desktop(self.folder,Path('unused.exe'))
+        c=desktop.Catalog()
+        for login in (True,False):
+            report=blank(c,login)
+            journal=create(report)
+            (state/'account.json').write_text(json.dumps(report))
+            (state/'cultivation.json').write_text(json.dumps(journal))
+            self.assertEqual(app.unused_login(),login)
+            journal['history'].append({'operation':'undo'})
+            (state/'cultivation.json').write_text(json.dumps(journal))
+            self.assertFalse(app.unused_login())
+        self.assertTrue((state/'account.json').exists())
+
     def test_hash_failure_rejects_valid_json(self):
         with self.assertRaisesRegex(ValueError,"摘要"):
             desktop.checked(b'{"valid":"but changed"}',"0"*64,1000)

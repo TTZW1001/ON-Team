@@ -85,8 +85,23 @@ class Desktop:
         self.error=None;self.phase="welcome";self.step=0;self.pending=None;self.notice=None
         self.raw_import=None;self.login_draft=None
         if (self.home/"state/account.json").is_file():
-            try:self.open()
+            try:
+                if not self.unused_login():self.open()
             except Exception:self.error="已保存的卡库暂时无法读取。请先备份本机数据，再检查旧版备份；为保护养成记录，不会自动覆盖。";self.phase="error"
+
+    def unused_login(self):
+        # A zero count alone can also mean an intentionally empty manual library.
+        from local_app.manual import blank
+        from local_app.cultivation import create
+        state=self.home/'state'
+        if state.is_symlink() or state.is_junction() or not (state/'account.json').is_file():return False
+        report=json.loads((state/'account.json').read_bytes())
+        if report.get('counts')!={'members':0,'snaps':0} or report.get('rawImport'):return False
+        if report.get('source',{}).get('sourceReleaseId','').endswith('-0000000000000'):
+            journal=state/'cultivation.json'
+            return (report==blank(Store(state/'datasets').load(),True)
+                    and journal.is_file() and json.loads(journal.read_bytes())==create(report))
+        return False
 
     def progress(self,step,message):
         with self.lock:self.step=step;self.phase="preparing";self.message=message
@@ -95,12 +110,18 @@ class Desktop:
         def notify_results_ready():
             try:print("OURNOTES_RESULTS_READY",flush=True)
             except OSError:pass  # The native parent can close while a search finishes.
-        app=Application(self.home/"state",binary=self.worker,worker_args=["--compute"],allow_example=False,
+        # Keep existing populated caches, but let new installs retain art across
+        # cancelled sign-ins and replacement of a pristine placeholder.
+        cached=self.home/'state/images'
+        if not any(cached.glob('*.png')):cached=self.home/'images'
+        app=Application(self.home/"state",binary=self.worker,worker_args=["--compute"],allow_example=False,image_dir=cached,
                         on_results_ready=notify_results_ready,worker_session=True)
         if app.validation["errors"]:
             app.close();raise ValueError("个人养成存在无效字段，未载入")
         app.token=self.token;app.preferences=self.preferences;self.app=app
-        if self.server:self.server.app=app
+        if self.server:
+            self.server.app=app
+            app.media.preload(app.catalog)
 
     def state(self):
         with self.lock:
@@ -223,7 +244,7 @@ class Desktop:
 
     def publish(self,stage,*,require_ready=False):
         target=self.home/"state"
-        if target.exists():raise InputError("桌面数据目录已存在；拒绝覆盖卡库与修订记录。请保留备份并检查。")
+        if target.exists() and not self.unused_login():raise InputError("桌面数据目录已存在；拒绝覆盖卡库与修订记录。请保留备份并检查。")
         # Validate the copy with the SAME Rust library as the desktop app, before publishing.
         app=Application(stage,binary=self.worker,worker_args=["--compute"],allow_example=False)
         try:
@@ -232,7 +253,15 @@ class Desktop:
         finally:app.close()
         del app
         gc.collect() # release the closed staging catalog before loading the persistent copy
-        stage.rename(target)
+        backup=None
+        if target.exists():
+            if not self.unused_login():raise InputError("原卡库已更改，请重新启动")
+            backup=self.home/("login-backup-"+uuid.uuid4().hex)
+            target.rename(backup)
+        try:stage.rename(target)
+        except OSError:
+            if backup and not target.exists():backup.rename(target)
+            raise
         self.open();self.app.updater.start();self.message="导入成功，正在进入配队首页…";self.phase="done"
 
     def migrate(self,raw_path):
@@ -240,7 +269,7 @@ class Desktop:
         legacy={"daily":"org.ournotes.teamup.experimental.import","stable":"org.ournotes.teamup"}
         if raw_path in legacy:
             raw_path=str(Path(os.environ["LOCALAPPDATA"])/legacy[raw_path])
-        if (self.home/"state").exists():raise InputError("已有卡库，不能覆盖迁移")
+        if (self.home/"state").exists() and not self.unused_login():raise InputError("已有卡库，不能覆盖迁移")
         source=Path(raw_path.strip().strip('"')).expanduser().resolve()
         if source==self.home.resolve() or self.home.resolve().is_relative_to(source/"artifacts/p2/state"):raise InputError("迁移源与桌面目录不能重叠")
         if (source/"state/account.json").is_file():
@@ -429,7 +458,9 @@ def serve(home,worker,copy_library_from=None):
                 if desktop.app:desktop.app.close()
                 server.shutdown()
         threading.Thread(target=parent_input,daemon=True).start()
-        if desktop.app:desktop.app.updater.start()
+        if desktop.app:
+            desktop.app.media.preload(desktop.app.catalog)
+            desktop.app.updater.start()
         try:server.serve_forever(poll_interval=.1)
         finally:
             if desktop.app:desktop.app.close()

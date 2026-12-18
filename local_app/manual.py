@@ -24,7 +24,7 @@ def catalog(c,r):
     result={}
     for k in FIELDS:
         owned={x['id']:x for x in r['snapshot']['eligible'][k]}
-        result[k]=[dict(id=int(i),name=a['name'],character=a.get('character',''),rarity=a.get('rarity'),owned=int(i) in owned)
+        result[k]=[dict(id=int(i),name=a['name'],thumbnail=a.get('thumbnail'),character=a.get('character',''),rarity=a.get('rarity'),owned=int(i) in owned)
                    for i,a in c.cards[k].items()]
     return dict(cards=result,revision=r['snapshot']['revision'])
 

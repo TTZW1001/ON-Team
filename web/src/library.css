@@ -136,6 +136,10 @@
   margin-bottom: 14px;
 }
 
+.library-batch-filters { grid-template-columns: 125px minmax(0,1fr) 96px 120px; }
+.library-batch-filters input[hidden] { display: none; }
+.library-selection { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+.library-selection .check { margin: 0; font-size: 12px; color: var(--muted); }
 .library-filters > span { margin-bottom: 7px; white-space: nowrap; }
 .library-card-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .library-owned {
@@ -148,6 +152,9 @@
   border-radius: 10px;
 }
 
+.library-card-list .library-choice { display: flex; cursor: pointer; margin: 0; }
+.library-choice:has(:checked) { border-color: currentColor; }
+.library-choice input[type=checkbox] { width: 16px; height: 16px; margin-left: auto; flex: none; accent-color: var(--text); }
 .library-owned .thumbnail { width: 56px; height: 56px; }
 .library-owned button { margin-left: auto; flex-shrink: 0; }
 .library-owned .thumbnail-fallback { font-size: 10px; line-height: 1.25; padding: 4px; }

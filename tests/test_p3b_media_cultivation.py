@@ -42,6 +42,22 @@ class MediaTests(Scratch):
             if status!=202:return status,value
             time.sleep(.02)
         self.fail('bounded cache worker did not finish')
+    def test_card_preload_and_restart(self):
+        from types import SimpleNamespace
+        key=self.ref['key']
+        card={'thumbnail':'/api/images/'+key}
+        c=SimpleNamespace(cards={'members':{'1':card},'snaps':{'2':card}},media={key:self.ref})
+        self.cache.preload(c)
+        for _ in range(100):
+            if self.cache.downloads:break
+            time.sleep(.01)
+        self.assertEqual(self.cache.downloads,1)
+        self.cache.close();self.cache.thread.join(2)
+        self.cache=MediaCache(self.dir,lambda _:self.fail('preload must reuse disk cache'))
+        self.cache.preload(c)
+        self.assertFalse(self.cache.warm)
+        self.assertEqual(self.cache.get(self.ref),(200,self.raw))
+
     def test_actual_png_cached_and_reused_after_restart(self):
         self.assertEqual(png(self.raw),(384,512))
         self.assertEqual(self.wait(),(200,self.raw));self.assertEqual(self.wait(),(200,self.raw));self.assertEqual(len(self.calls),1)

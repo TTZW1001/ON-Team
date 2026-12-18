@@ -179,6 +179,7 @@ class Updater:
                 if self.app.job and self.app.job['status']=='completed':
                     self.app.job['previousData']=True
                 else:self.app.job=None
+            if hasattr(self.app,'media'):self.app.media.preload(candidate)
             missing=candidate.data['provenance'].get('publicProjection',{}).get('missingScoreIds',[])
             pool=validation.get('cardPools',{}).get('live',{})
             excluded=sum(len(group['excluded']) for group in pool.values())
