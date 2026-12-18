@@ -114,6 +114,10 @@ class Updater:
             self.thread=threading.Thread(target=self.run,daemon=True);self.thread.start()
             return dict(self.status)
     def start(self):
+        # Also repair a library left pending by an earlier version, even offline.
+        if not self.catalog_only and hasattr(self.app,'account_sync'):
+            with self.app.gate, self.app.lock:
+                self.app.account_sync.auto_rematch()
         if not self.reuse_recent_check():self.check()
         def periodic():
             while not self.stop.wait(30):
@@ -188,11 +192,14 @@ class Updater:
                 if self.app.job and self.app.job['status']=='completed':
                     self.app.job['previousData']=True
                 else:self.app.job=None
+                matched=self.app.account_sync.auto_rematch() if hasattr(self.app,'account_sync') else 0
+                validation=self.app.validation
             if hasattr(self.app,'media'):self.app.media.preload(candidate)
             missing=candidate.data['provenance'].get('publicProjection',{}).get('missingScoreIds',[])
             pool=validation.get('cardPools',{}).get('live',{})
             excluded=sum(len(group['excluded']) for group in pool.values())
             message='游戏资料已更新'
+            if matched:message+=f'，已自动匹配 {matched} 项养成'
             if missing:message+=f'，{len(missing)} 张谱面待公开'
             if excluded:message+=f'，{excluded} 张卡暂不参算'
             self.set('updated',message,revision=self.state()['revision']+1)

@@ -21,6 +21,41 @@ class AccountSyncTests(unittest.TestCase):
         self.app.catalog.cards['members']['74']={}
         self.assertTrue(self.sync.state()['localMatch'])
 
+    def test_auto_rematch_only_after_card_arrives_and_respects_undo(self):
+        from unittest.mock import patch
+        self.app.closing=False
+        self.app.journal=SimpleNamespace(data={})
+        self.report.update(source={'kind':'direct_game_read','sha256':'a'*64},
+                           rawImport={'skipped':[{'kind':'members','id':74},{'kind':'snaps','id':91}]})
+        self.app.catalog.cards={'members':{},'snaps':{}}
+        def resolve():
+            self.report['rawImport']['skipped']=self.report['rawImport']['skipped'][1:]
+        with patch.object(self.sync,'rematch_saved',side_effect=resolve) as match:
+            self.assertEqual(self.sync.auto_rematch(),0)
+            self.app.catalog.cards['members']['74']={}
+            self.assertEqual(self.sync.auto_rematch(),1)
+            self.assertEqual(self.sync.auto_rematch(),0)
+            self.app.journal.data['rematchDeclined']=True
+            self.app.catalog.cards['snaps']['91']={}
+            self.assertEqual(self.sync.auto_rematch(),0)
+            match.assert_called_once()
+
+    def test_auto_rematch_rejects_corrupt_saved_source(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        with TemporaryDirectory() as root:
+            self.app.directory=Path(root)
+            self.app.closing=False
+            self.app.journal=SimpleNamespace(data={})
+            self.app.catalog.cards={'members':{'74':{}}}
+            self.report.update(source={'kind':'direct_game_read','sha256':'a'*64},
+                               rawImport={'skipped':[{'kind':'members','id':74}]})
+            saved=copy.deepcopy(self.report)
+            (self.app.directory/'imports').mkdir()
+            (self.app.directory/'imports'/('a'*64+'.json')).write_bytes(b'{}')
+            self.assertEqual(self.sync.auto_rematch(),0)
+            self.assertEqual(self.report,saved)
+
     def test_no_credentials_over_http_and_single_job_ticket(self):
         for value in ({'account':'offline@example.invalid'},{'password':'OFFLINE_ONLY'}):
             with self.assertRaises(InputError):self.sync.handle('begin',value)

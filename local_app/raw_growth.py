@@ -31,7 +31,7 @@ def thresholds(app):
     path.write_bytes(raw);write_json(receipt,record)
     return result
 
-def prepare(app,raw,*,allow_partial=False):
+def prepare(app,raw,*,allow_partial=False,rematch=False):
     if not app.experimental:raise InputError('原始导出目前只在独立实验版中导入，正式卡库不会改变')
     value=json.loads(raw.decode('utf-8-sig'),object_pairs_hook=_pairs)
     if not isinstance(value,dict):raise InputError('请选择原始养成 JSON 文件')
@@ -57,9 +57,12 @@ def prepare(app,raw,*,allow_partial=False):
             if name=='tgw':rows=[rows]
             if not isinstance(rows,list) or len(rows)>10000 or any(not isinstance(r,dict) or set(r)!=fields or any(v is not None and (type(v)is not int or not 0<=v<=2**53-1) for v in r.values()) for r in rows):raise InputError('附带换算内容无效')
     tgw=None;threshold_note='TGW 换算资料暂未取得；不会自动改动现有等级。'
-    try:
-        tgw=thresholds(app);threshold_note='已取得与本机游戏资料一致的 TGW 换算表；仍需核对文件来源。'
-    except (OSError,ValueError,KeyError,TypeError):pass
+    if rematch:
+        threshold_note='重新匹配保留原有 TGW 等级。'
+    else:
+        try:
+            tgw=thresholds(app);threshold_note='已取得与本机游戏资料一致的 TGW 换算表；仍需核对文件来源。'
+        except (OSError,ValueError,KeyError,TypeError):pass
     incoming=adapt(raw,app.catalog,projector(app.catalog,growth_levels,tgw),allow_partial=allow_partial)
     source=source_readiness(value,app.catalog,tgw[1] if tgw else {'datasetId':None})
     incoming['source']['sourceReleaseId']=None
@@ -72,7 +75,7 @@ def prepare(app,raw,*,allow_partial=False):
         'blockers':source['blockers'],'coverage':source['coverageDetails']}
     return incoming,review_records(app,incoming)
 
-def automatic(app,raw):
+def automatic(app,raw,*,rematch=False):
     """Apply the user's standing request, not a fabricated game-UI/source witness.
 
     The known decoder and current local Master interpret observations. Unknown
@@ -81,7 +84,7 @@ def automatic(app,raw):
     value=json.loads(raw.decode('utf-8-sig'),object_pairs_hook=_pairs)
     source=value.get('source',{})
     if source.get('kind')!='direct_game_read':raise InputError('这是离线测试导出，不会自动用于实际卡库')
-    incoming,_=prepare(app,raw,allow_partial=True)
+    incoming,_=prepare(app,raw,allow_partial=True,rematch=rematch)
     skipped=incoming.pop('skipped')
     for kind in ('members','snaps'):
         known={r['id'] for r in app.report['snapshot']['eligible'][kind]}

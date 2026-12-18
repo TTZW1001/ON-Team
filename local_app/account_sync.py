@@ -23,13 +23,42 @@ class AccountSync:
         if source.get('kind')!='direct_game_read' or not re.fullmatch('[a-f0-9]{64}',key):return None
         return key
 
+    def rematch_saved(self):
+        # Caller holds the library gate and app lock. Never start a login.
+        key=self.saved_pending()
+        if key is None:raise InputError('当前卡库没有待匹配的记录')
+        path=self.app.directory/'imports'/(key+'.json')
+        if path.is_symlink() or not path.is_file() or path.stat().st_size>16*1024**2:
+            raise InputError('原始养成记录不可用')
+        raw=path.read_bytes()
+        if hashlib.sha256(raw).hexdigest()!=key:raise InputError('原始养成记录校验失败')
+        return self.app.library_updates.update({'name':'重新匹配已保存的养成','text':raw.decode('utf-8')},rematch=True)
+
+    def has_local_card(self):
+        return any(row['kind'] in ('members','snaps') and str(row['id']) in self.app.catalog.cards[row['kind']]
+                   for row in self.app.report['rawImport']['skipped'])
+
+    def auto_rematch(self):
+        app=self.app
+        if (not app.experimental or not self.saved_pending() or app.closing
+                or app.journal.data.get('rematchDeclined') or app.library_updates.pending):
+            return 0
+        pending=app.report['rawImport']['skipped']
+        if not self.has_local_card():
+            return 0
+        try:
+            self.rematch_saved()
+        except (ValueError,OSError,RuntimeError):
+            # A failed optional rematch must not undo a verified dataset activation.
+            return 0
+        return len(pending)-len(app.report['rawImport']['skipped'])
+
     def state(self):
         with self.lock:
             if self.job and self.job['status'] in ('running','preview','needs-data'):
                 return {k:copy.deepcopy(v) for k,v in self.job.items() if not k.startswith('_')}
             if self.saved_pending():
-                ready=any(row['kind'] in ('members','snaps') and str(row['id']) in self.app.catalog.cards[row['kind']]
-                          for row in self.app.report['rawImport']['skipped'])
+                ready=self.has_local_card()
                 return {'status':'needs-data','message':'有待重新匹配的养成记录','localMatch':ready}
             return {k:copy.deepcopy(v) for k,v in (self.job or {}).items() if not k.startswith('_')} or None
     def handle(self,action,value):
@@ -53,14 +82,7 @@ class AccountSync:
             if not self.app.gate.acquire(False):raise InputError('请先等待或取消当前任务')
             try:
                 with self.app.lock:
-                    key=self.saved_pending()
-                    if key is None:raise InputError('当前卡库没有待匹配的记录')
-                    path=self.app.directory/'imports'/(key+'.json')
-                    if path.is_symlink() or not path.is_file() or path.stat().st_size>16*1024**2:
-                        raise InputError('原始养成记录不可用')
-                    raw=path.read_bytes()
-                    if hashlib.sha256(raw).hexdigest()!=key:raise InputError('原始养成记录校验失败')
-                    return self.app.library_updates.update({'name':'重新匹配已保存的养成','text':raw.decode('utf-8')},rematch=True)
+                    return self.rematch_saved()
             finally:self.app.gate.release()
         if action=='begin':
             if not self.app.gate.acquire(False):raise InputError('请先等待或取消当前任务')

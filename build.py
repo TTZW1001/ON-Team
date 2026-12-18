@@ -33,6 +33,7 @@ if '--bundle-only' not in sys.argv:
             shutil.rmtree(dest)
         shutil.copytree(src,dest,ignore=shutil.ignore_patterns('__pycache__'))
     shutil.copyfile('THIRD_PARTY_NOTICES.md',resources/'licenses/THIRD_PARTY_NOTICES.md')
+    shutil.copyfile('LICENSE',resources/'licenses/ON-Team-AGPL-3.0-only.txt')
 for f in resources.rglob('*'):
     if f.name.lower() in {'sdk.xml','sdk.bhk.xml','account.json','preferences.json','cultivation.json','deck-data.json','metadata.json'} or (f.suffix.lower()=='.pem' and (f.name!='roots.pem' or b'PRIVATE KEY' in f.read_bytes())) or f.suffix.lower() in {'.key','.webp','.ogg','.jpg'}:
         raise SystemExit(f'Unexpected file {f.name}')
@@ -59,5 +60,5 @@ with ZipFile(z,'w',compression=ZIP_DEFLATED,strict_timestamps=False) as archive:
     archive.writestr('ON-Team/portable.flag','')
     for f in [exe,*sorted((app/'resources').rglob('*'))]:
         if f.is_file():archive.write(f,f.relative_to(release))
-(release/'SHA256SUMS.txt').write_text(''.join(hashlib.sha256(f.read_bytes()).hexdigest()+'  '+f.relative_to(release).as_posix()+'\n' for f in [exe,setup,z]))
+(release/'SHA256SUMS.txt').write_text(''.join(hashlib.sha256(f.read_bytes()).hexdigest()+'  '+f.relative_to(release).as_posix()+'\n' for f in [setup,z]))
 check()

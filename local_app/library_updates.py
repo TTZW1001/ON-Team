@@ -144,18 +144,22 @@ class LibraryUpdates:
         skipped=[]
         if isinstance(doc,dict) and doc.get('format')=='ournotes-growth-snapshot':
             from local_app.raw_growth import automatic
-            incoming,skipped=automatic(self.app,text.encode())
+            incoming,skipped=automatic(self.app,text.encode(),rematch=rematch)
             if rematch:
                 # An archived read can only supply the previously skipped observations.
                 pending={(r['kind'],r['id']) for r in self.app.report['rawImport']['skipped']}
                 for kind,rows in incoming['facts']['eligible'].items():
-                    incoming['facts']['eligible'][kind]=[r for r in rows if (kind,r['id']) in pending]
+                    owned={r['id'] for r in self.app.report['snapshot']['eligible'][kind]}
+                    incoming['facts']['eligible'][kind]=[r for r in rows if (kind,r['id']) in pending and r['id'] not in owned]
+                skipped[:]=[r for r in skipped if (r['kind'],r['id']) in pending]
                 player=incoming['facts']['player']
                 player['vipRank']=None
                 for group,kind in (('characterRanks','characterRanks'),('bandItemFacts','bandItems')):
                     rows=player[group]['values']
-                    player[group]['values']=[r for r in rows if (kind,r['id']) in pending]
+                    existing={r['id'] for r in self.app.report['snapshot']['player'][group]['values']}
+                    player[group]['values']=[r for r in rows if (kind,r['id']) in pending and r['id'] not in existing]
             p=self._stage(incoming,text.encode(),name)
+            if rematch:self.pending['rematch']=True
         else:p=self.preview(value)
         try:
             if cancel is not None and cancel():raise InputError('本次更新已停止，卡库没有改变')
@@ -165,7 +169,8 @@ class LibraryUpdates:
             # Selection of this file / the requested native read is the user's
             # update action. This does not assert a verified account identity.
             candidate,_=merge(self.app.report,self.pending['incoming'],self.app.catalog)
-            if fingerprint(candidate)==fingerprint(self.app.report):
+            resolved=rematch and len(skipped)<len(self.app.report['rawImport']['skipped'])
+            if not resolved and fingerprint(candidate)==fingerprint(self.app.report):
                 result={'account':self.app.account()}
                 message='卡库已经是最新。'
             else:
@@ -253,6 +258,7 @@ class LibraryUpdates:
         journal=create(result)
         journal["history"]=copy.deepcopy(before["history"][-4998:])+[{"id":key,"operation":"fileUpdate","at":datetime.now(timezone.utc).isoformat(),"changes":[]}]
         journal["fileUpdateUndo"]={"key":key,"sha256":digest(history_raw),"appliedFingerprint":fingerprint(result)}
+        if p.get('rematch'):journal['fileUpdateUndo']['rematch']=True
         self.app.journal.commit(journal,self.app.report_path)
         self.app.report=result;self.app.validation=validation;self.app.invalidate();self.pending=None
         return {"account":self.app.account(),"message":"卡库已更新，未提供的养成已保留，可撤销本次更新。"}
@@ -282,6 +288,7 @@ class LibraryUpdates:
         if report["snapshot"]["datasetId"]!=self.app.catalog.data_sha:report=self.app.catalog.rebind(report)
         validation=self.app.validate(report)
         if not validation["ready"]:raise InputError("旧版卡库暂未通过检查，当前卡库已保留")
+        if entry.get('rematch'):journal['rematchDeclined']=True
         journal["currentReport"]=report
         self.app.journal.commit(journal,self.app.report_path)
         self.app.report=report;self.app.validation=validation;self.app.invalidate();self.pending=None

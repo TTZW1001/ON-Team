@@ -59,7 +59,8 @@ def test_first_read_and_refresh(tmp_path,monkeypatch):
     c=Catalog()
     atomic(tmp_path/'account.json',manual.blank(c,True))
     app=Application(tmp_path)
-    def decoded(app,raw):
+    def decoded(app,raw,*,rematch):
+        assert not rematch
         incoming=manual.blank(c)
         manual.batch(c,incoming,dict(kind='members',action='add',ids=list(range(21,26)),fields={'level':json.loads(raw)['level']}))
         manual.batch(c,incoming,dict(kind='snaps',action='add',ids=list(range(21,26)),fields={}))

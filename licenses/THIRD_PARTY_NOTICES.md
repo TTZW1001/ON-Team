@@ -17,7 +17,7 @@
 
 随包 resources/licenses 收录许可文本、部分对应源码与组件清单。第三方 Rust 引擎位于 third_party/ournotes-deck，资料投影使用 third_party/nnnotes。登录桥和养成解码所用 MIT 来源及修改见 p5/NOTICE.md。安装钩子参考同作者 GBP-Team 的安装保护。
 
-游戏 Master、曲谱、图片及名称权利归原权利方。运行时按需访问 Moenotes 和 Haneoka 数据源，不将游戏数据、图像、SDK 配置或私人凭据随包分发。Logo 为项目方提供的原图，仅转换为 Windows 多尺寸图标，README 截图仅用于展示界面。图标和截图中的游戏素材不包含在上游代码许可中。本仓库未为项目自有代码另行指定开源许可证。二进制分发前仍需按最终锁文件复核随包依赖。
+游戏 Master、曲谱、图片及名称权利归原权利方。运行时按需访问 Moenotes 和 Haneoka 数据源，不将游戏数据、图像、SDK 配置或私人凭据随包分发。Logo 为项目方提供的原图，仅转换为 Windows 多尺寸图标，README 截图仅用于展示界面。图标和截图中的游戏素材不包含在上游代码许可中。ON-Team 自有代码 © 2026 TTZW1001，采用 GNU AGPL-3.0-only，许可全文见仓库 LICENSE 或随包 resources/licenses/ON-Team-AGPL-3.0-only.txt。Logo、游戏数据和 SDK 不在此授权内。对应源代码及构建说明见 https://github.com/TTZW1001/ON-Team/tree/v0.6.1 。
 
 ## 0.6.0 登录运行时
 
