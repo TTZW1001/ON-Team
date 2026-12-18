@@ -28,6 +28,15 @@ const notice = ref('')
 const pending = ref<Tab | 'close'>()
 const continueButton = ref<HTMLButtonElement>()
 const busy = computed(() => importing.value || editor.value?.saving || login.value?.busy)
+const empty = computed(() => !props.state.account.counts.members && !props.state.account.counts.snaps)
+const missing = computed(() => {
+  const groups = new Map<string, number>()
+  for (const item of props.state.account.validation.missing) {
+    const name = props.issuePath(item.path)
+    groups.set(name, (groups.get(name) ?? 0) + 1)
+  }
+  return [...groups]
+})
 function top() { dialog.value?.scrollToTop() }
 watch([() => props.tab,section],top,{flush:'post'})
 watch(() => props.open,open => {
@@ -61,14 +70,15 @@ function updated(result: LibraryUpdated) {
         :selected="section" :options="sections" :disabled="!!busy" @select="section=$event" />
     </template>
     <p v-if="notice && tab === 'account'" class="small" role="status">{{ notice }}</p>
-    <details v-if="!state.account.validation.ready" class="warning library-problems" aria-label="卡库问题">
-      <summary>卡库还有需要补齐的养成</summary>
-      <ul><li v-for="(i,index) in [...state.account.validation.missing,...state.account.validation.errors]" :key="index">
-        {{ issuePath(i.path) }} · {{ i.message }}
-      </li></ul>
+    <details v-if="!state.account.validation.ready && (!empty || state.account.validation.errors.length)" class="warning library-problems" aria-label="卡库问题">
+      <summary>部分养成信息需要确认</summary>
+      <ul>
+        <li v-for="[name,count] in missing" :key="name">{{ name }} · {{ count }} 项待确认</li>
+        <li v-for="(issue,index) in state.account.validation.errors" :key="index">{{ issuePath(issue.path) }} · {{ issue.message }}</li>
+      </ul>
     </details>
     <section v-show="tab === 'account'" id="library-panel-account" role="tabpanel" aria-labelledby="library-tab-account">
-      <AccountLogin v-if="tab === 'account'" ref="login" :disabled="locked" :progress="state.accountSync"
+      <AccountLogin v-if="tab === 'account'" ref="login" :empty="empty" :disabled="locked" :progress="state.accountSync"
         @updated="updated" @notice="notice=$event" />
     </section>
     <section v-show="tab === 'file'" id="library-panel-file" role="tabpanel" aria-labelledby="library-tab-file">

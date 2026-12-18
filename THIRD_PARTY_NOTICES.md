@@ -21,4 +21,4 @@
 
 ## 0.6.0 登录运行时
 
-随包 resources/auth-runtime/runtime 保留 CPython 3.13 的 LICENSE.txt，以及 cffi、cryptography、grpcio、pycparser 和 typing_extensions 的 dist-info 许可文件。roots.pem 是 gRPC 的公开信任根证书。运行时来自独立导出工具的哈希清单。源码 MIT 许可未授权分发官方 SDK 与应用配置，安装包和便携包均不包含此 XML。配置保存在本机，不能随用户档案导出。
+随包 resources/auth-runtime/runtime 保留 CPython 3.13 的 LICENSE.txt，以及 cffi、cryptography、grpcio、pycparser 和 typing_extensions 的 dist-info 许可文件。roots.pem 是 gRPC 的公开信任根证书。运行时来自独立导出工具的哈希清单。源码 MIT 许可未授权分发官方 SDK 与应用配置，安装包和便携包均不包含此 XML。无配置时，登录页从 https://github.com/stonesver/ournotes-growth-exporter/releases/tag/v0.2.0-alpha.2 获取 ournotes-growth-source.zip，校验固定摘要后只读取 sdk.bhk.xml。配置保存在本机，不随用户档案导出。

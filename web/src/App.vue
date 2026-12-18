@@ -21,6 +21,15 @@ let byMode: Preferences['byMode'] = {}
 let initialSelection = true
 let rememberReady = false
 const importing = ref(false)
+let firstLogin=false
+async function closeLibrary(){
+  importing.value=false
+  if(!firstLogin)return
+  firstLogin=false
+  try{
+    if((await api<{cancelled:boolean}>('desktop/cancel-login',{})).cancelled)location.replace('/')
+  }catch(e){error.value=String(e)}
+}
 const libraryTab=ref<'account'|'file'|'edit'>('account')
 const infoOpen=ref(false)
 function openLibrary(){libraryTab.value='account';importing.value=true}
@@ -323,6 +332,7 @@ onMounted(async () => {
     } catch { preferenceNotice.value='暂时无法读取上次设置，本次先使用默认设置。' }
     await refresh();await nextTick()
     const initial=sessionStorage.getItem('on-start');sessionStorage.removeItem('on-start')
+    firstLogin=initial==='login'
     if(initial){libraryTab.value=initial==='manual'?'edit':'account';importing.value=true}
     rememberReady=true;timer = setTimeout(poll, 500)
   } catch (e) { error.value = String(e) }
@@ -378,7 +388,7 @@ function issuePath(path: string) { return Object.entries(fieldNames).find(([key]
       </section>
 
       <LibraryManager :open="importing" v-model:tab="libraryTab" :state="state" :locked="!!locked"
-        :issue-path="issuePath" @close="importing=false" @changed="refresh" />
+        :issue-path="issuePath" @close="closeLibrary" @changed="refresh" />
 
       <ModalDialog :open="selecting" title="歌曲与活动" @close="closeSelection">
       <section aria-label="选择计算条件">

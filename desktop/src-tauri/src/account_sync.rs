@@ -34,19 +34,24 @@ impl Control {
     }
     fn target(&self)->Vec<u16>{format!("OurNotes:global-hmt:{}",self.home.to_string_lossy()).encode_utf16().chain(Some(0)).collect()}
 }
-fn control(window:&WebviewWindow,app:&AppHandle)->Result<Control,String>{
+fn trusted_window(window:&WebviewWindow,app:&AppHandle)->Result<Control,String>{
     let backend=app.state::<crate::Backend>();
     let origin=backend.control_url.lock().map_err(|_|"本机服务尚未就绪")?.clone();
     if window.label()!="main" || window.url().map_err(|_|"页面地址无效")?.origin().ascii_serialization()!=origin {return Err("拒绝其他页面调用登录功能".into());}
-    let mut c=Control{origin,token:String::new(),home:backend.data_dir.clone()};
+    Ok(Control{origin,token:String::new(),home:backend.data_dir.clone()})
+}
+fn control(window:&WebviewWindow,app:&AppHandle)->Result<Control,String>{
+    let mut c=trusted_window(window,app)?;
     c.token=c.request("/api/desktop",None)?.get("token").and_then(Value::as_str).ok_or("本机服务尚未就绪")?.to_owned();Ok(c)
 }
-fn component(app:&AppHandle, home:&std::path::Path)->Option<PathBuf>{
-    let runtime=app.path().resource_dir().ok()?.join("resources/auth-runtime/runtime/python.exe");
-    if !runtime.is_file(){return None}
-    let shared=app.path().local_data_dir().ok()?.join("ON-Team-Components");
-    [shared,plain_path(home.to_path_buf()).join("account-component")].into_iter()
-        .find(|path|path.join("sdk.xml").is_file()||path.join("sdk.bhk.xml").is_file())
+fn component(app:&AppHandle, home:&std::path::Path)->Result<Option<PathBuf>,String>{
+    let resources=plain_path(app.path().resource_dir().map_err(|_|"无法定位登录组件")?).join("resources");
+    for file in ["auth-runtime/runtime/python.exe","auth/bridge.py","backend/ournotes-data.exe"] {
+        if !resources.join(file).is_file(){return Err("登录组件文件不完整，请重新安装或完整解压程序。".into())}
+    }
+    let shared=std::env::var_os("LOCALAPPDATA").map(PathBuf::from).or_else(||app.path().local_data_dir().ok()).map(|dir|plain_path(dir).join("ON-Team-Components"));
+    Ok(shared.into_iter().chain([plain_path(home.to_path_buf()).join("account-component")])
+        .find(|path|path.join("sdk.xml").is_file()||path.join("sdk.bhk.xml").is_file()))
 }
 fn plain_path(path:PathBuf)->PathBuf{
     let text=path.to_string_lossy();
@@ -93,8 +98,8 @@ fn remember(c:&Control,account:&str,password:&mut [u8],keep_account:bool,keep_pa
 
 #[tauri::command]
 pub fn account_status(window:WebviewWindow,app:AppHandle)->Result<Value,String>{
-    let c=control(&window,&app)?;let value=saved(&c);let vault_ok=value.is_ok();let value=value.ok().flatten();
-    let root=component(&app,&c.home);let test=if let Some(root)=&root{test_mode(&c,root)?}else{false};
+    let c=trusted_window(&window,&app)?;let value=saved(&c);let vault_ok=value.is_ok();let value=value.ok().flatten();
+    let root=component(&app,&c.home)?;let test=if let Some(root)=&root{test_mode(&c,root)?}else{false};
     Ok(json!({"available":root.is_some(),"account":value.as_ref().map(|v|&v.account),"hasSavedPassword":value.as_ref().map(|v|!v.password.0.is_empty()).unwrap_or(false),"vaultAvailable":vault_ok,"offlineTest":test}))
 }
 #[tauri::command]
@@ -142,7 +147,7 @@ fn run(c:Control,app:AppHandle,mut input:Value,cancel:Arc<AtomicBool>)->Result<V
     }
     if account.is_empty()||account.len()>320||account.chars().any(char::is_control)||password.0.is_empty()||password.0.len()>4096{return Err("请填写有效账号和密码".into())}
     if input["rememberPassword"]==true && input["rememberAccount"]!=true{return Err("保存密码时需要同时记住账号".into())}
-    let root=component(&app,&c.home).ok_or("本机缺少读取组件，请先使用文件导入")?;
+    let root=component(&app,&c.home)?.ok_or("本机缺少读取组件，请先使用文件导入")?;
     let resources=app.path().resource_dir().map_err(|_|"读取组件位置无效")?.join("resources");
     if cancel.load(Ordering::SeqCst){return Err("已取消读取，尚未登录游戏。".into());}
     let ticket=c.request("/api/account-sync/begin",Some(&json!({})))?;

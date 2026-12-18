@@ -83,7 +83,7 @@ class Desktop:
         self.token=secrets.token_urlsafe(32);self.lock=threading.RLock();self.busy=False
         self.message="选择 OtoNote 导出的 JSON 文件，游戏资料会自动准备。"
         self.error=None;self.phase="welcome";self.step=0;self.pending=None;self.notice=None
-        self.raw_import=None
+        self.raw_import=None;self.login_draft=None
         if (self.home/"state/account.json").is_file():
             try:self.open()
             except Exception:self.error="已保存的卡库暂时无法读取。请先备份本机数据，再检查旧版备份；为保护养成记录，不会自动覆盖。";self.phase="error"
@@ -128,7 +128,9 @@ class Desktop:
                         restore(catalog,report,value["text"])
                         for key in ("eligible","player","ownedFacts"):report["facts"][key]=copy.deepcopy(report["snapshot"][key])
                     stage=self.stage_report(report,catalog)
-                    try:self.publish(stage)
+                    try:
+                        self.publish(stage)
+                        if operation=="login":self.login_draft=self.app.report_path.read_bytes()
                     finally:remove_stage(stage,self.home)
                 elif operation=="migrate":self.migrate(value.get("path",""))
                 elif operation=="import":self.import_account(value)
@@ -143,6 +145,26 @@ class Desktop:
                 with self.lock:self.busy=False
         threading.Thread(target=run,daemon=True).start()
         return self.state()
+
+    def cancel_login(self):
+        # Only this process's untouched, pre-login placeholder can be retired.
+        with self.lock:
+            app=self.app
+            if self.busy or not app or self.login_draft is None or not app.gate.acquire(False):
+                return False
+            try:
+                if (app.account_sync.state() or {}).get('status') in ('running','preview','needs-data'):return False
+                if app.report_path.read_bytes()!=self.login_draft or any(app.report['counts'].get(k) for k in ('members','snaps')):return False
+                app.close()
+                try:
+                    (self.home/'state').rename(self.home/('staging-'+uuid.uuid4().hex))
+                except OSError:
+                    self.open()
+                    return False
+                self.server.app=self.app=None
+                self.login_draft=None;self.phase='welcome';self.message='请选择建库方式。'
+                return True
+            finally:app.gate.release()
 
     def baseline(self,source=None,*,refresh=True):
         self.progress(1,"正在准备游戏资料，首次使用可能需要片刻…")
@@ -387,6 +409,8 @@ class DesktopHandler(Handler):
             self.connection.settimeout(10);value=json.loads(self.rfile.read(length))
             if is_preferences:self.send_json(desktop.preferences.save(value));return
             operation=self.path.removeprefix("/api/desktop/")
+            if operation=="cancel-login":
+                self.send_json({"cancelled":desktop.cancel_login()});return
             if operation not in {"manual","login","archive","download","migrate","import","begin","complete","raw-copy"}:raise InputError("操作不存在")
             self.send_json(desktop.start(operation,value))
         except (ValueError,InputError,TypeError):self.send_json({"error":"输入无效，或已有数据禁止覆盖"},400)
