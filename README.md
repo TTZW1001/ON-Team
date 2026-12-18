@@ -10,14 +10,14 @@
   <img alt="Vue 3" src="https://img.shields.io/badge/Vue-3-438568">
 </div>
 
-## 下载安装（已发布版 v0.6.1）
+## 下载安装
 
-[下载安装版](https://github.com/TTZW1001/ON-Team/releases/download/v0.6.1/ON-Team-v0.6.1-win64-setup.exe) · [下载便携版](https://github.com/TTZW1001/ON-Team/releases/download/v0.6.1/ON-Team-v0.6.1-win64-portable.zip) · [SHA256 校验文件](https://github.com/TTZW1001/ON-Team/releases/download/v0.6.1/SHA256SUMS.txt) · [版本说明](https://github.com/TTZW1001/ON-Team/releases/tag/v0.6.1)
+[下载安装版](https://github.com/TTZW1001/ON-Team/releases/download/v0.6.2/ON-Team-v0.6.2-win64-setup.exe) · [下载便携版](https://github.com/TTZW1001/ON-Team/releases/download/v0.6.2/ON-Team-v0.6.2-win64-portable.zip) · [SHA256 校验文件](https://github.com/TTZW1001/ON-Team/releases/download/v0.6.2/SHA256SUMS.txt) · [版本说明](https://github.com/TTZW1001/ON-Team/releases/tag/v0.6.2)
 
 推荐 Windows 11 x64 和 WebView2 Runtime。选择下列一种即可。下载后可使用 PowerShell 的 `Get-FileHash` 与 `SHA256SUMS.txt` 核对。
 
-- **安装版** 运行 `ON-Team-v0.6.1-win64-setup.exe`，按中文向导选择目录。退出后可覆盖升级。卸载默认保留 `%LOCALAPPDATA%\io.github.ttzw1001.onteam`。安装位置请避开数据目录和便携版目录。
-- **便携版** 完整解压 `ON-Team-v0.6.1-win64-portable.zip` 到可写目录，保留 `portable.flag`，启动 `ON-Team.exe`。升级时退出程序，将旧版整个 `data` 文件夹复制到新解压的程序旁。
+- **安装版** 运行 `ON-Team-v0.6.2-win64-setup.exe`，按中文向导选择目录。退出后可覆盖升级。卸载默认保留 `%LOCALAPPDATA%\io.github.ttzw1001.onteam`。安装位置请避开数据目录和便携版目录。
+- **便携版** 完整解压 `ON-Team-v0.6.2-win64-portable.zip` 到可写目录，保留 `portable.flag`，启动 `ON-Team.exe`。升级时退出程序，将旧版整个 `data` 文件夹复制到新解压的程序旁。
 
 ## 第一次使用
 
