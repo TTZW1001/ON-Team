@@ -13,6 +13,14 @@ class AccountSyncTests(unittest.TestCase):
         self.app=SimpleNamespace(experimental=True,gate=threading.Lock(),lock=threading.RLock(),report=self.report,catalog=SimpleNamespace(data_sha='QA',sources={}),library_updates=SimpleNamespace(pending=None,preview=preview))
         self.sync=AccountSync(self.app)
     def tearDown(self):self.sync.close()
+    def test_saved_cards_can_resume_with_active_data(self):
+        self.app.report.update(source={'kind':'direct_game_read','sha256':'a'*64},
+                               rawImport={'skipped':[{'kind':'members','id':74}]})
+        self.app.catalog.cards={'members':{}}
+        self.assertFalse(self.sync.state()['localMatch'])
+        self.app.catalog.cards['members']['74']={}
+        self.assertTrue(self.sync.state()['localMatch'])
+
     def test_no_credentials_over_http_and_single_job_ticket(self):
         for value in ({'account':'offline@example.invalid'},{'password':'OFFLINE_ONLY'}):
             with self.assertRaises(InputError):self.sync.handle('begin',value)

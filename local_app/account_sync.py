@@ -27,7 +27,10 @@ class AccountSync:
         with self.lock:
             if self.job and self.job['status'] in ('running','preview','needs-data'):
                 return {k:copy.deepcopy(v) for k,v in self.job.items() if not k.startswith('_')}
-            if self.saved_pending():return {'status':'needs-data','message':'有待重新匹配的养成记录'}
+            if self.saved_pending():
+                ready=any(row['kind'] in ('members','snaps') and str(row['id']) in self.app.catalog.cards[row['kind']]
+                          for row in self.app.report['rawImport']['skipped'])
+                return {'status':'needs-data','message':'有待重新匹配的养成记录','localMatch':ready}
             return {k:copy.deepcopy(v) for k,v in (self.job or {}).items() if not k.startswith('_')} or None
     def handle(self,action,value):
         fields={'begin':set(),'resume':set(),'progress':{'id','ticket','phase'},'preview':{'id','ticket','snapshot'},'apply':{'id','ticket','snapshot'},'stop':{'id','ticket','cancelled'}}

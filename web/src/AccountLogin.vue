@@ -4,7 +4,7 @@ import {hasNativeAccount,nativeAccount} from './native-account'
 import {api} from './api'
 import type {LibraryUpdated} from './library-types'
 type NeedsData={needsDataUpdate:true;message:string;missingCards:Record<string,number>}
-const props=defineProps<{disabled:boolean;empty:boolean;progress?:{status:string;message:string}|null}>()
+const props=defineProps<{disabled:boolean;empty:boolean;progress?:{status:string;message:string;localMatch?:boolean}|null}>()
 const emit=defineEmits<{updated:[value:LibraryUpdated];notice:[message:string]}>()
 const account=ref(''),password=ref(''),savedAccount=ref(''),hasPassword=ref(false),available=ref(false),vault=ref(false)
 const preparing=ref(false),statusError=ref('')
@@ -18,10 +18,23 @@ const busy=computed(()=>running.value||updating.value||preparing.value)
 const canRead=computed(()=>available.value&&!checking.value&&!busy.value&&!props.disabled&&!!account.value&&(!!password.value||useSaved.value))
 defineExpose({available,busy,canRead,useSaved})
 let stopped=false,disposed=false
-async function updateAndResume(){
+async function updateAndResume(localMatch=false){
   if(updating.value||disposed)return
   updating.value=true;stopped=false;error.value='';updateMessage.value='正在更新游戏资料，无需重新登录…'
   try{
+    if(!localMatch){
+      await checkData()
+      if(stopped)return
+    }
+    updateMessage.value='正在使用本机资料匹配卡库…'
+    const result=await api<LibraryUpdated|NeedsData>('account-sync/resume',{})
+    if(stopped)return
+    if('needsDataUpdate' in result)throw Error('本机资料暂无法匹配全部卡牌，请稍后更新游戏资料。原卡库没有改变。')
+    needsData.value=!!result.skipped.length;emit('updated',result)
+  }catch(e){if(!stopped)error.value=e instanceof Error?e.message:'资料更新未完成，原卡库没有改变。'}
+  finally{updating.value=false;updateMessage.value=''}
+}
+async function checkData(){
     let current=await api<{phase:string;message:string}>('updates/check',{})
     const end=performance.now()+110000
     while(['checking','waiting'].includes(current.phase)){
@@ -31,14 +44,7 @@ async function updateAndResume(){
       current=(await api<{updates:{phase:string;message:string}}>('state')).updates
     }
     if(stopped)return
-    if(!['updated','current'].includes(current.phase))throw Error('游戏资料暂未更新成功。请在右上角“更新游戏资料”查看原因；原卡库已保留，无需反复登录。')
-    updateMessage.value='资料已更新，正在核对刚才读取的卡库…'
-    const result=await api<LibraryUpdated|NeedsData>('account-sync/resume',{})
-    if(stopped)return
-    if('needsDataUpdate' in result)throw Error('最新公开资料仍未收录部分卡牌，请稍后再更新资料。原卡库没有改变。')
-    needsData.value=!!result.skipped.length;emit('updated',result)
-  }catch(e){if(!stopped)error.value=(e as Error).message||'资料更新未完成，原卡库没有改变。'}
-  finally{updating.value=false;updateMessage.value=''}
+    if(!['updated','current'].includes(current.phase))throw Error(current.message||'资料未更新，已保留原卡库。')
 }
 async function load(auto=true){
   checking.value=true;statusError.value=''
@@ -110,7 +116,7 @@ onBeforeUnmount(()=>{disposed=true;stopped=true;password.value='';if(running.val
     <div ref="feedback"><div v-if="running" role="status"><p>{{cancelling?'正在取消…':progress?.status==='running'?progress.message:'正在准备读取账号…'}}</p><progress aria-label="正在读取账号"></progress><button :disabled="cancelling||!!progress?.message.includes('保存卡库')" @click="cancel">取消读取</button></div>
     <div v-if="updating" role="status"><p>{{updateMessage}}</p><progress aria-label="正在更新游戏资料"></progress><button @click="cancel">停止继续导入</button></div>
     <p v-if="error" class="warning" role="alert">{{error}}</p>
-    <button v-if="pendingData&&!running&&!updating" :disabled="disabled" @click="updateAndResume">更新资料并继续（无需重新登录）</button>
+    <button v-if="pendingData&&!running&&!updating" :disabled="disabled" @click="updateAndResume(progress?.localMatch)">{{ progress?.localMatch ? '用本机资料重新匹配（无需登录）' : '更新资料并继续（无需重新登录）' }}</button>
     </div>
   </section>
 </template>

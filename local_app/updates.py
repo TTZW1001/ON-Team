@@ -106,6 +106,8 @@ class Updater:
     def check(self):
         with self.lock:
             if self.thread and self.thread.is_alive():return dict(self.status)
+            if self.status.get('updateKind')=='rate-limited' and self.next_check and time.monotonic()<self.next_check:
+                return dict(self.status)
             if self.last is not None and time.monotonic()-self.last<15:return dict(self.status)
             self.last=time.monotonic();self.status.update(phase="checking",message="正在检查公开资料版本…",updateKind=None,details=None,retryAfterSeconds=1800)
             self.refresh_clock()
@@ -118,11 +120,18 @@ class Updater:
                 if self.next_check is not None and time.monotonic()>=self.next_check:self.check()
         threading.Thread(target=periodic,daemon=True).start()
     def reuse_recent_check(self):
-        """Only automatic startup may reuse a successful, same-catalog check."""
+        """Resume an active cooldown or reuse a successful same-catalog check."""
         try:
             record=json.loads((self.store.root/'last-check.json').read_bytes())
             age=time.monotonic()-record['checkedMonotonic']
             catalog=self.app.catalog
+            status=record['status']
+            if (status.get('updateKind')=='rate-limited' and abs(record['bootTime']-psutil.boot_time())<=1
+                    and 0<=age<status['retryAfterSeconds']):
+                self.next_check=time.monotonic()+status['retryAfterSeconds']-age
+                self.set('retained',status['message'],updateKind='rate-limited',details=status['details'],
+                         retryAfterSeconds=status['retryAfterSeconds'],revision=1)
+                return True
             if (abs(record['bootTime']-psutil.boot_time())>1 or not 0<=age<1800
                     or record['status']['phase'] not in ('current','updated')
                     or record['datasetId']!=catalog.data_sha or record['identity']!=catalog.identity
@@ -398,7 +407,20 @@ class Updater:
                     error_doc=json.loads(e.read(4096))
                     unpublished=isinstance(error_doc,dict) and isinstance(error_doc.get('error'),dict) and error_doc['error'].get('code')=='content_unpublished'
                 except (ValueError,OSError):pass
-            if unpublished:
+            if (isinstance(e,urllib.error.HTTPError) and urllib.parse.urlsplit(e.url).hostname=='api.github.com'
+                    and (e.code==429 or e.code==403 and ('rate limit' in str(e.reason).lower()
+                        or (e.headers or {}).get('X-RateLimit-Remaining')=='0' or (e.headers or {}).get('Retry-After')))):
+                now=time.time()
+                retry=(e.headers or {}).get('Retry-After','')
+                reset=(e.headers or {}).get('X-RateLimit-Reset','')
+                delay=max(60,int(retry) if re.fullmatch(r'[0-9]{1,8}',retry) else 0,
+                          int(reset)-int(now)+5 if re.fullmatch(r'[0-9]{10}',reset) else 0)
+                if delay==60 and not retry and not reset:delay=1800
+                when=time.strftime('%H:%M',time.localtime(now+delay))
+                self.set('retained',f'GitHub 资料接口暂时限流，预计 {when} 自动重试。可继续使用本机资料配队。',
+                         updateKind='rate-limited',details=f'GitHub HTTP {e.code}，无需重新登录。',
+                         retryAfterSeconds=delay,revision=self.state()['revision']+1)
+            elif unpublished:
                 self.set('retained','资料站尚未公开更新必需的文件；本次未更新，可继续使用已保存的内容配队。',
                     updateKind='content-unpublished',details='Haneoka 公开资料访问被拒绝（HTTP 403，content_unpublished）。未尝试绕过限制，未启用未经校验的新资料。',
                     retryAfterSeconds=1800,revision=self.state()['revision']+1)
