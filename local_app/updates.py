@@ -15,7 +15,8 @@ import urllib.error
 import psutil
 from local_app.data import Catalog, DATA_SHA, MODEL_SHA
 from local_app.timeline import RemoteClock
-from local_app.compatibility import OPTIONAL_EMPTY_TABLES
+from local_app.compatibility import OPTIONAL_EMPTY_TABLES, REVIEWED_RULES
+from local_app.rule_extensions import preserves
 
 BUILD="https://storage.bdon.moe/moenotes/music-data/build.json"
 IDENTITY="https://haneoka.org/api/v1/servers/intl/release?projection=identity"
@@ -101,7 +102,9 @@ class Updater:
     def state(self):
         with self.lock:return dict(self.status)
     def set(self,phase,message,**extra):
-        if phase in ('updated','current','prepared'):extra.update(updateKind=None,details=None,retryAfterSeconds=1800)
+        if phase in ('updated','current','prepared'):
+            extra.setdefault('updateKind',None)
+            extra.update(details=None,retryAfterSeconds=1800)
         with self.lock:self.status.update(phase=phase,message=message,**extra)
     def check(self):
         with self.lock:
@@ -167,6 +170,14 @@ class Updater:
     def activate(self,stage,manifest):
         write_json(stage/'bundle.json',manifest)
         candidate=Catalog(stage)
+        active=self.app.catalog
+        if active.manifest:
+            # Protect extensions learned after the shipped baseline as well.
+            # Isolated card-only rules may disappear in a corrected publication.
+            for name in REVIEWED_RULES['extensions']:
+                isolated=active.isolated_rules.get(name, ())
+                if not preserves(candidate.data['master'][name], active.data['master'][name], isolated):
+                    raise ValueError('规则表变化，已有记录被修改或删除：'+name)
         key=sha((manifest['dataSha256']+manifest['metadataSha256']).encode());destination=self.store.root/key
         if not destination.exists():stage.rename(destination)
         candidate=Catalog(destination)
@@ -196,13 +207,16 @@ class Updater:
                 validation=self.app.validation
             if hasattr(self.app,'media'):self.app.media.preload(candidate)
             missing=candidate.data['provenance'].get('publicProjection',{}).get('missingScoreIds',[])
-            pool=validation.get('cardPools',{}).get('live',{})
-            excluded=sum(len(group['excluded']) for group in pool.values())
+            excluded={(kind,row['id']) for pool in validation.get('cardPools',{}).values()
+                      for kind,group in pool.items() for row in group['excluded']}
             message='游戏资料已更新'
             if matched:message+=f'，已自动匹配 {matched} 项养成'
             if missing:message+=f'，{len(missing)} 张谱面待公开'
-            if excluded:message+=f'，{excluded} 张卡暂不参算'
-            self.set('updated',message,revision=self.state()['revision']+1)
+            if excluded:message+=f'，{len(excluded)} 张卡因规则尚未支持或资料不全在部分或全部模式暂不参算'
+            partial=any(candidate.isolated_rules.values())
+            if partial and not excluded:message+='，部分新增技能尚未支持，相关卡牌暂不参算'
+            self.set('updated',message,updateKind='partial-content' if partial or missing or excluded else None,
+                     revision=self.state()['revision']+1)
             try:self.store.prune()
             except OSError:pass
         finally:self.app.gate.release()
@@ -436,9 +450,16 @@ class Updater:
                 self.set('retained','公开资料源尚未同步，助手会自动重试；当前保留已保存资料。',
                     updateKind='sources-pending',details=str(e),retryAfterSeconds=delay,revision=self.state()['revision']+1)
             else:
-                requires_app=any(s in str(e) for s in ('规则表变化','客户端版本变化','计算模型已变化','未审核','表结构变化'))
-                self.set('retained','发现尚未支持的新计算规则，需要更新助手；已保留旧资料。' if requires_app else '本次资料检查未完成，将自动重试；已保留旧资料。',
-                    updateKind='app-update-required' if requires_app else 'check-failed',details=str(e)[:240],retryAfterSeconds=1800,revision=self.state()['revision']+1)
+                if any(s in str(e) for s in ('规则表变化','客户端版本变化','计算模型已变化','未审核','表结构变化','计算表集合变化','导出格式不兼容')):
+                    kind,message='app-update-required','发现尚未支持的新计算规则，需要更新助手'
+                elif isinstance(e,(urllib.error.URLError,TimeoutError,ConnectionError)):
+                    kind,message='check-failed','网络或公开资料服务暂不可用，将自动重试'
+                elif isinstance(e,(ValueError,KeyError,TypeError)):
+                    kind,message='integrity-failed','资料不完整或校验失败，未启用本次下载'
+                else:
+                    kind,message='check-failed','本次资料检查未完成，将自动重试'
+                self.set('retained',message+'；已保留旧资料。',updateKind=kind,details=str(e)[:240],
+                         retryAfterSeconds=1800,revision=self.state()['revision']+1)
             if self.clock.now() is None and not self.stop.is_set() and not (self.clock_thread and self.clock_thread.is_alive()):
                 # Read the existing public build endpoint only as an independent HTTPS
                 # clock. Its (possibly older) game data is NEVER activated here.

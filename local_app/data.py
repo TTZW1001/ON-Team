@@ -53,7 +53,8 @@ class Catalog:
         if digest(baseline_raw)!=DATA_SHA:raise ValueError("P1 兼容性基线损坏，请恢复原已审核数据")
         baseline=json.loads(baseline_raw)
         self.data=json.loads(self.raw)
-        self.compatibility=validate_dataset(self.data,baseline,allow_isolation=True)
+        self.isolated_rules={}
+        self.compatibility=validate_dataset(self.data,baseline,allow_isolation=True,isolated=self.isolated_rules)
         self.manifest=None
         if bundle is not None:
             self.manifest=json.loads((Path(bundle)/"bundle.json").read_bytes())

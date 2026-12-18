@@ -2,7 +2,7 @@
 import json
 import math
 import re
-from local_app.rule_extensions import accepts
+from local_app.rule_extensions import accepts, encode
 from pathlib import Path
 
 MODEL_SHA="b66fb115dbd7e363a1a9e73a02a41a9dc26b246a576c2efef65d7002cad9e23a"
@@ -46,19 +46,21 @@ def validate_references(master,allow_isolation):
         if allow_isolation and name in ('MasterMemberCard','MasterSupportCard'):continue
         table = master[name]
         for field, (target, key) in fields.items():
-            if allow_isolation and name=='MasterLiveMusic':continue
             index = table['columns'].index(field)
             source = master[target]
             key_index = source['columns'].index(key)
             allowed = {row[key_index] for row in source['rows']}
             for row in table['rows']:
                 value = row[index]
+                if ((field in ('_conditionIds','_characterIDs')) != isinstance(value, list)
+                        or field == '_liveScoreRankGroup' and value == 0):
+                    raise ValueError(f'计算引用无效：{name}.{field}')
                 values = value if isinstance(value, list) else [value]
                 if any(type(v) is not int or v != 0 and v not in allowed for v in values):
                     raise ValueError(f'计算引用无效：{name}.{field}')
 
 
-def validate_master(data, baseline, *, allow_isolation=False):
+def validate_master(data, baseline, *, allow_isolation=False, isolated=None):
     if data.get('format') != 'nnnotes.deck-data/1':
         raise ValueError('数据格式不兼容')
     p = data.get('provenance', {})
@@ -93,7 +95,7 @@ def validate_master(data, baseline, *, allow_isolation=False):
                 if type(identity) not in (id_types or {int}) or identity in identities:
                     raise ValueError('表 ID 重复或无效：'+name)
                 identities.add(identity)
-        if name not in CONTENT_TABLES and table != original:
+        if name not in CONTENT_TABLES and (table != original or encode(table) != encode(original)):
             keys=REVIEWED_RULES['calculationKeys'].get(name)
             if keys:
                 selected={tuple(r) for r in table['rows'] if r[0] in keys}
@@ -101,7 +103,9 @@ def validate_master(data, baseline, *, allow_isolation=False):
                 compatible=selected==expected
             else:
                 compatible=accepts(table,original,REVIEWED_RULES['tables'].get(name,[]),
-                    REVIEWED_RULES['extensions'].get(name),isolate_by=CARD_RULE_OWNERS.get(name) if allow_isolation else None)
+                    REVIEWED_RULES['extensions'].get(name),ranges=REVIEWED_RULES['reviewedIdRanges'].get(name),
+                    isolated=isolated.setdefault(name, set()) if isolated is not None else None,
+                    isolate_by=CARD_RULE_OWNERS.get(name) if allow_isolation else None)
             if not compatible:
                 raise ValueError('规则表变化，需升级助手后才能更新：'+name)
             reviewed.append(name)
@@ -123,8 +127,8 @@ def validate_master(data, baseline, *, allow_isolation=False):
     return reviewed
 
 
-def validate_dataset(data,baseline,*,allow_isolation=False):
-    reviewed=validate_master(data,baseline,allow_isolation=allow_isolation)
+def validate_dataset(data,baseline,*,allow_isolation=False,isolated=None):
+    reviewed=validate_master(data,baseline,allow_isolation=allow_isolation,isolated=isolated)
     chart_ids=[c.get("scoreId") for c in data.get("charts",[])]
     if not chart_ids or any(type(v)is not int for v in chart_ids) or len(chart_ids)!=len(set(chart_ids)):
         raise ValueError("谱面 ID 无效或重复")
