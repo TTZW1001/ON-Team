@@ -15,6 +15,10 @@ out=ROOT/'build'
 resources=out/'resources'
 resources.mkdir(parents=True,exist_ok=True)
 if '--bundle-only' not in sys.argv:
+    from install_component import copy_runtime
+    runtime=resources/'auth-runtime'
+    if runtime.exists():shutil.rmtree(runtime)
+    copy_runtime(ROOT/'local-runtime',runtime)
     run('npm.cmd','--prefix','web','run','build')
     nnroot=ROOT/'third_party/nnnotes/src/nnnotes'
     source_data=[]
@@ -30,11 +34,13 @@ if '--bundle-only' not in sys.argv:
         shutil.copytree(src,dest,ignore=shutil.ignore_patterns('__pycache__'))
     shutil.copyfile('THIRD_PARTY_NOTICES.md',resources/'licenses/THIRD_PARTY_NOTICES.md')
 for f in resources.rglob('*'):
-    if f.name.lower() in {'sdk.xml','sdk.bhk.xml','account.json','preferences.json','cultivation.json','deck-data.json','metadata.json'} or f.suffix.lower() in {'.pem','.key','.webp','.ogg','.jpg'}:
+    if f.name.lower() in {'sdk.xml','sdk.bhk.xml','account.json','preferences.json','cultivation.json','deck-data.json','metadata.json'} or (f.suffix.lower()=='.pem' and (f.name!='roots.pem' or b'PRIVATE KEY' in f.read_bytes())) or f.suffix.lower() in {'.key','.webp','.ogg','.jpg'}:
         raise SystemExit(f'Unexpected file {f.name}')
+if '--stage-only' in sys.argv:sys.exit(0)
 if '--repack' not in sys.argv:run('cargo','build','--release','--locked','--manifest-path','desktop/src-tauri/Cargo.toml')
 run('npm.cmd','run','tauri','--','bundle','--no-binary-patching','--bundles','nsis',cwd=ROOT/'desktop')
-release=ROOT/'release'
+version=json.loads(Path('desktop/src-tauri/tauri.conf.json').read_bytes())['version']
+release=ROOT/'release'/('v'+version)
 app=release/'ON-Team'
 app.mkdir(parents=True,exist_ok=True)
 if (app/'resources').exists():
@@ -43,7 +49,6 @@ if (app/'resources').exists():
 shutil.copytree(resources,app/'resources')
 exe=app/'ON-Team.exe'
 shutil.copyfile('target/release/ON-Team.exe',exe)
-version=json.loads(Path('desktop/src-tauri/tauri.conf.json').read_bytes())['version']
 prefix=f'ON-Team-v{version}-win64'
 setup=release/(prefix+'-setup.exe')
 src,=Path('target/release/bundle/nsis').glob(f'*{version}*setup.exe')

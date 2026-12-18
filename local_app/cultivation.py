@@ -80,7 +80,7 @@ class Journal:
         return {"canUndo":bool(d["undo"]),"canRedo":bool(d["redo"]),
             "modified":capture(d['currentReport'])!=original_state(d),
             "history":d["history"][-30:],"sourceSha256":d["sourceSha256"]}
-    def stage(self,report,request):
+    def stage(self,report,request,catalog=None):
         if not isinstance(request,dict) or request.get("baseRevision")!=report["snapshot"]["revision"]:
             raise InputError("卡库已变化，请重新打开卡牌后保存")
         d=copy.deepcopy(self.data);operation=request.get("operation","edit")
@@ -94,6 +94,12 @@ class Journal:
             result['manualItemOverrides']=sorted(r['id'] for r in result['snapshot']['player']['bandItemFacts']['values']
                 if r['id'] in result.get('manualItemOverrides',[]) and r!=originals.get(r['id']))
             if capture(result)==before:raise InputError("养成没有变化，无需保存")
+            d["undo"].append(before);d["redo"]=[]
+        elif operation in ("batch","archive"):
+            from local_app.manual import batch,restore
+            if operation=="batch":batch(catalog,result,request)
+            else:restore(catalog,result,request["text"])
+            if capture(result)==before:raise InputError("卡库没有变化")
             d["undo"].append(before);d["redo"]=[]
         elif operation in ("undo","redo","restore"):
             if set(request)!={"baseRevision","operation"}:raise InputError("养成操作包含未支持字段")
@@ -111,6 +117,8 @@ class Journal:
             result.pop("manualCultivation",None)
         else:raise InputError("养成修订操作不支持")
         for key in ["undo","redo"]:d[key]=d[key][-100:]
+        from local_app.manual import sync_counts
+        sync_counts(result)
         after=capture(result)
         changes=[]
         for kind in ["members","snaps","bandItems"]:

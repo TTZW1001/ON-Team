@@ -100,6 +100,18 @@ class Desktop:
         def run():
             try:
                 if operation=="download":self.baseline()
+                elif operation in ("manual","login","archive"):
+                    from local_app.manual import blank,restore
+                    self.baseline(refresh=operation=="archive")
+                    catalog=Store(self.home/"prepared-datasets").load()
+                    report=blank(catalog,operation=="login")
+                    if operation=="archive":
+                        import copy
+                        restore(catalog,report,value["text"])
+                        for key in ("eligible","player","ownedFacts"):report["facts"][key]=copy.deepcopy(report["snapshot"][key])
+                    stage=self.stage_report(report,catalog)
+                    try:self.publish(stage)
+                    finally:remove_stage(stage,self.home)
                 elif operation=="migrate":self.migrate(value.get("path",""))
                 elif operation=="import":self.import_account(value)
                 elif operation=="begin":self.welcome_import(value)
@@ -114,7 +126,7 @@ class Desktop:
         threading.Thread(target=run,daemon=True).start()
         return self.state()
 
-    def baseline(self,source=None):
+    def baseline(self,source=None,*,refresh=True):
         self.progress(1,"正在准备游戏资料，首次使用可能需要片刻…")
         # Every resource is staged and hashed before replacing a damaged/missing baseline.
         # Valid baseline bytes are immutable; no personal data is present here.
@@ -153,7 +165,7 @@ class Desktop:
             Catalog() # full schema, model, region, rules, metadata and time-pair checks
             if len(receipts)==3:self.message="游戏资料已通过检查。"
         finally:remove_stage(stage,self.home)
-        if source is None:
+        if source is None and refresh:
             self.message="正在核对游戏资料版本…"
             store=Store(self.home/"prepared-datasets")
             updater=Updater(SimpleNamespace(catalog=store.load()),store,catalog_only=True)
@@ -351,7 +363,7 @@ class DesktopHandler(Handler):
             self.connection.settimeout(10);value=json.loads(self.rfile.read(length))
             if is_preferences:self.send_json(desktop.preferences.save(value));return
             operation=self.path.removeprefix("/api/desktop/")
-            if operation not in {"download","migrate","import","begin","complete","raw-copy"}:raise InputError("操作不存在")
+            if operation not in {"manual","login","archive","download","migrate","import","begin","complete","raw-copy"}:raise InputError("操作不存在")
             self.send_json(desktop.start(operation,value))
         except (ValueError,InputError,TypeError):self.send_json({"error":"输入无效，或已有数据禁止覆盖"},400)
 

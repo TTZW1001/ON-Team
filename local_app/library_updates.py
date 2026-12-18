@@ -66,7 +66,7 @@ def merge(old,incoming,catalog,choices=None):
                 rows.append({"key":f"{kind}:{identity}:new","field":"新增成员卡" if kind=="members" else "新增留影",
                     "before":None,"imported":{k:v for k,v in fresh[identity].items() if k!="id"},"conflict":False,**meta})
                 continue
-            base=copy.deepcopy(baseline[identity]);value=copy.deepcopy(live[identity])
+            base=copy.deepcopy(baseline.get(identity,live[identity]));value=copy.deepcopy(live[identity])
             if identity not in fresh:retained[kind].append(identity)
             else:
                 level_modified=base.get('level')!=value.get('level')
@@ -159,7 +159,9 @@ class LibraryUpdates:
         else:p=self.preview(value)
         try:
             if cancel is not None and cancel():raise InputError('本次更新已停止，卡库没有改变')
-            if not p['ready']:raise InputError(validation_problem(p['validation'],self.app.catalog))
+            first_read=(doc.get('format')=='ournotes-growth-snapshot' and not self.app.validation['ready']
+                        and not any(self.app.report['counts'].values()) and not p['validation']['errors'])
+            if not p['ready'] and not first_read:raise InputError(validation_problem(p['validation'],self.app.catalog))
             # Selection of this file / the requested native read is the user's
             # update action. This does not assert a verified account identity.
             candidate,_=merge(self.app.report,self.pending['incoming'],self.app.catalog)
@@ -167,8 +169,8 @@ class LibraryUpdates:
                 result={'account':self.app.account()}
                 message='卡库已经是最新。'
             else:
-                result=self.commit({'id':p['id'],'sameAccount':True,'choices':{}},cancel=cancel)
-                message='卡库已自动更新，可撤销本次更新。'
+                result=self.commit({'id':p['id'],'sameAccount':True,'choices':{}},cancel=cancel,first_read=first_read)
+                message='卡库已自动更新，可撤销本次更新。' if p['ready'] else '已读取卡库。请在修改养成中补齐缺失的账号加成后配队。'
             note=f'有 {len(skipped)} 项养成已保留原始记录，等待资料更新后重新匹配。' if skipped else ''
             return {**result,'updated':True,'changes':{k:p[k] for k in ('added','conflicts','rows','retained')},
                 'skipped':skipped,'message':message+note}
@@ -231,7 +233,7 @@ class LibraryUpdates:
         if not p or value.get("id")!=p["id"] or p["baseRevision"]!=self.app.report["snapshot"]["revision"] or p["datasetId"]!=self.app.catalog.data_sha:
             raise InputError("卡库或游戏资料已经变化，请重新选择文件并预览")
         return p
-    def commit(self,value,*,cancel=None):
+    def commit(self,value,*,cancel=None,first_read=False):
         p=self.check(value)
         if not p.get('canCommit',True):raise InputError('同步来源证据未验证，只能预览；原始卡库和手动修订不会改变')
         if p.get('requiresManualReconciliation') and (not self.app.experimental or value.get('manualReconciled')is not True):
@@ -239,7 +241,7 @@ class LibraryUpdates:
         if value.get("sameAccount")is not True:raise InputError("请先确认这份文件属于当前卡库对应的游戏账号")
         result,view=merge(self.app.report,p["incoming"],self.app.catalog,value.get("choices",{}))
         validation=self.app.validate(result)
-        if not validation["ready"]:raise InputError("合并后的养成还不能用于配队，请检查缺失信息及冲突选择；原卡库未改变")
+        if not validation["ready"] and (not first_read or validation["errors"]):raise InputError("合并后的养成还不能用于配队，请检查缺失信息及冲突选择；原卡库未改变")
         if cancel is not None and cancel():raise InputError('本次更新已停止，卡库没有改变')
         if self.app.closing:raise InputError("程序正在关闭，本次更新未保存")
         key=uuid.uuid4().hex

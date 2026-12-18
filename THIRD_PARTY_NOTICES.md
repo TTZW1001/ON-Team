@@ -17,4 +17,8 @@
 
 随包 resources/licenses 收录许可文本、部分对应源码与组件清单。第三方 Rust 引擎位于 third_party/ournotes-deck，资料投影使用 third_party/nnnotes。登录桥和养成解码所用 MIT 来源及修改见 p5/NOTICE.md。安装钩子参考同作者 GBP-Team 的安装保护。
 
-游戏 Master、曲谱、图片及名称权利归原权利方。运行时按需访问 Moenotes 和 Haneoka 数据源，不将游戏数据、图像、SDK 配置或账号组件运行时随包分发。Logo 为项目方提供的原图，仅转换为 Windows 多尺寸图标，公开使用权待确认。旧版许可证清单仍需按最终锁文件逐项复核，未签署公开发布结论。
+游戏 Master、曲谱、图片及名称权利归原权利方。运行时按需访问 Moenotes 和 Haneoka 数据源，不将游戏数据、图像、SDK 配置或私人凭据随包分发。Logo 为项目方提供的原图，仅转换为 Windows 多尺寸图标，公开使用权待确认。旧版许可证清单仍需按最终锁文件逐项复核，未签署公开发布结论。
+
+## 0.6.0 登录运行时
+
+随包 resources/auth-runtime/runtime 保留 CPython 3.13 的 LICENSE.txt，以及 cffi、cryptography、grpcio、pycparser 和 typing_extensions 的 dist-info 许可文件。roots.pem 是 gRPC 的公开信任根证书。运行时来自独立导出工具的哈希清单。源码 MIT 许可未授权分发官方 SDK 与应用配置，安装包和便携包均不包含此 XML。配置保存在本机，不能随用户档案导出。

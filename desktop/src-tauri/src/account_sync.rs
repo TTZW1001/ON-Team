@@ -42,9 +42,11 @@ fn control(window:&WebviewWindow,app:&AppHandle)->Result<Control,String>{
     c.token=c.request("/api/desktop",None)?.get("token").and_then(Value::as_str).ok_or("本机服务尚未就绪")?.to_owned();Ok(c)
 }
 fn component(app:&AppHandle, home:&std::path::Path)->Option<PathBuf>{
-    let _ = app;
-    Some(plain_path(home.to_path_buf()).join("account-component")).filter(|path|
-        path.join("runtime/python.exe").is_file() && (path.join("sdk.xml").is_file()||path.join("sdk.bhk.xml").is_file()))
+    let runtime=app.path().resource_dir().ok()?.join("resources/auth-runtime/runtime/python.exe");
+    if !runtime.is_file(){return None}
+    let shared=app.path().local_data_dir().ok()?.join("ON-Team-Components");
+    [shared,plain_path(home.to_path_buf()).join("account-component")].into_iter()
+        .find(|path|path.join("sdk.xml").is_file()||path.join("sdk.bhk.xml").is_file())
 }
 fn plain_path(path:PathBuf)->PathBuf{
     let text=path.to_string_lossy();

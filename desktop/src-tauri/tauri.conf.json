@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "ON-Team",
-  "version": "0.5.9-alpha.6",
+  "version": "0.6.0",
   "identifier": "io.github.ttzw1001.onteam",
   "build": {
     "frontendDist": "../../web/dist"

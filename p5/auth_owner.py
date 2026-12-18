@@ -40,7 +40,7 @@ def run():
             raise ValueError('真实认证未获兼容和授权验收；本构建不接受账号密码')
         if live and (os.environ.get('OURNOTES_LOCAL_ACCOUNT_SYNC')!='1' or value.get('consent') is not True):raise ValueError('explicit_native_login_required')
         if offline and os.environ.get('OURNOTES_SYNC_TEST')!='1':raise ValueError('offline_test_refused')
-        exe=checked_runtime(value['component'])
+        exe=checked_runtime(Path(sys.executable).resolve().parents[1]/'auth-runtime')
         script=Path(sys.executable).resolve().parents[1]/'auth/bridge.py'
         env={k:os.environ[k] for k in ('SystemRoot','WINDIR','TEMP','TMP') if k in os.environ}
         env['PATH']=str(Path(os.environ['SystemRoot'])/'System32')

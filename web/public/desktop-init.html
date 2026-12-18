@@ -2,7 +2,12 @@
 <html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>欢迎使用 ON-Team</title><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/desktop-init.css"></head>
 <body><main>
 <header class="welcome-header"><button id="theme-toggle" class="theme-toggle" aria-label="切换为深色主题" title="切换为深色主题" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 0 1 11.2 3 9 9 0 1 0 21 12.8Z"/></svg></button><span class="note" aria-hidden="true">♪</span><h1>欢迎使用 ON-Team</h1><p>导入你的游戏卡库，开始计算适合自己的队伍。</p></header><p id="theme-notice" role="status" hidden></p>
-<section id="welcome" class="panel" aria-labelledby="import-heading"><h2 id="import-heading">导入已有卡库</h2><p>选择 OtoNote 导出的 JSON 文件，保留成员卡、留影和实际养成信息。</p><input id="account" type="file" accept=".json,application/json" hidden><button id="choose" class="primary">选择卡库文件</button><p class="hint">游戏资料会自动下载并检查。你的卡库只在本机处理。</p></section>
+<section id="welcome" class="panel" aria-label="建立卡库">
+<button class="primary" id="login">登录游戏账号</button>
+<button id="choose" class="secondary">导入 OtoNote 或 ON-Team 档案</button>
+<button id="manual" class="secondary">手动创建空白卡库</button>
+<input id="account" type="file" accept=".json,application/json" hidden>
+<p class="hint">手动建库从最低角色评级和 TGW 等级开始，乐器初始为未持有。首次使用需要准备游戏资料。</p></section>
 <section id="progress" class="panel" aria-label="导入进度" hidden><h2>正在准备你的卡库</h2><ol class="steps"><li>准备游戏资料</li><li>核对养成信息</li><li>保存并开始使用</li></ol><progress aria-label="导入处理中"></progress><p id="status" role="status" aria-live="polite"></p></section>
 <section id="facts" class="panel" aria-labelledby="facts-heading" hidden><p id="summary" class="hint"></p><h2 id="facts-heading">再确认一下乐队道具</h2><p id="facts-help">导出文件未记录下列道具。请按游戏中的实际情况填写，不确定时可以先退出，核对后再导入。</p><div id="issues" role="status"></div><div id="questions"></div><p id="fact-error" class="issue" role="alert" hidden></p><div id="fact-actions" class="actions"><button id="back" class="secondary">上一步</button><button id="next" class="primary">下一步</button></div><button id="another" class="text-button">重新选择卡库文件</button></section>
 <section id="error-box" class="error" role="alert" hidden><h2>这次还没导入成功</h2><p id="error"></p><div class="actions"><button id="retry" class="primary">重试</button><button id="replace" class="secondary">换一个文件</button></div></section>

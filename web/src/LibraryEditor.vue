@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { api } from './api'
+import BatchCards from './BatchCards.vue'
 import GrowthStepper from './GrowthStepper.vue'
 import ModalDialog from './ModalDialog.vue'
 import Thumbnail from './Thumbnail.vue'
@@ -23,11 +24,13 @@ const labels: Record<Field, string> = {
   level: '等级', rank: '觉醒星数', awake: '特训阶段', liveSkillLevel: '普通技能等级', gekisouSkillLevel: '激奏技能等级',
 }
 const operations: Record<string, string> = {
-  fileUpdate: '卡库更新', edit: '修改养成', undo: '撤销', redo: '重做', restore: '恢复原始养成', importRepair: '恢复导入乐器',
+  batch:'批量管理',archive:'导入档案',fileUpdate: '卡库更新', edit: '修改养成', undo: '撤销', redo: '重做', restore: '恢复原始养成', importRepair: '恢复导入乐器',
 }
 const library = ref<Library>()
 const loading = ref(false)
 const saving = ref(false)
+const batchOpen = ref(false)
+watch(library,(v,old)=>{if(v&&!old&&!v.cards.members.length&&!v.cards.snaps.length)batchOpen.value=true})
 const notice = ref('')
 const error = ref('')
 const journal = computed(() => library.value?.cultivation)
@@ -226,7 +229,7 @@ watch(() => [props.revision,props.datasetId],async ([revision,dataset], [,oldDat
   if (hadDrafts) notice.value = '卡库或资料已更新，已重新载入养成。请重新核对未保存的修改。'
 })
 onMounted(load)
-defineExpose({ blocked, saving, dirty, journal, edits, page, pageCount, turnPage, commit, saveDrafts, discardDrafts })
+defineExpose({ batchOpen,blocked, saving, dirty, journal, edits, page, pageCount, turnPage, commit, saveDrafts, discardDrafts })
 </script>
 <template>
   <div class="library-editor">
@@ -236,11 +239,13 @@ defineExpose({ blocked, saving, dirty, journal, edits, page, pageCount, turnPage
     <template v-if="library">
       <section v-show="section === 'cards'" id="growth-panel-cards" role="tabpanel" aria-labelledby="growth-tab-cards">
         <div class="library-filters">
-          <label>卡牌种类<select v-model="kind" :disabled="blocked"><option value="members">成员卡</option><option value="snaps">留影</option></select></label>
-          <label>查找已拥有卡牌<input v-model="query" type="search" placeholder="名称、角色或 ID" :disabled="blocked"></label>
+          <button :disabled="blocked || dirty" @click="batchOpen=!batchOpen">{{batchOpen?'返回已拥有':'添加与批量管理'}}</button>
+          <label v-if="!batchOpen">卡牌种类<select v-model="kind" :disabled="blocked"><option value="members">成员卡</option><option value="snaps">留影</option></select></label>
+          <label v-if="!batchOpen">查找已拥有卡牌<input v-model="query" type="search" placeholder="名称、角色或 ID" :disabled="blocked"></label>
           <span class="small">{{ rows.length }} 张</span>
         </div>
-        <div class="library-card-list">
+        <BatchCards v-if="batchOpen" :revision="revision" :disabled="blocked" @changed="emit('changed')" @busy="saving=$event"/>
+        <div v-else class="library-card-list">
           <article v-for="row in visible" :key="kind+row.card.id" class="library-owned">
             <Thumbnail :src="row.card.thumbnail" :alt="row.card.name" :generation="imageGeneration" />
             <div class="library-card-info">
@@ -252,7 +257,7 @@ defineExpose({ blocked, saving, dirty, journal, edits, page, pageCount, turnPage
             <button :disabled="blocked || !row.rules" @click="openCard(row,$event)" :aria-label="`编辑${kind === 'members' ? '成员卡' : '留影'} #${row.card.id}`">编辑养成</button>
           </article>
         </div>
-        <p v-if="!visible.length" role="status">没有符合条件的已拥有卡牌。</p>
+        <p v-if="!batchOpen && !visible.length" role="status">没有符合条件的已拥有卡牌。</p>
       </section>
       <section v-show="section === 'instruments'" id="growth-panel-instruments" role="tabpanel" aria-labelledby="growth-tab-instruments">
         <p class="small library-panel-hint">按实际拥有状态和等级填写。加成仅适用于乐器指定的成员。</p>

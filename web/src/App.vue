@@ -321,7 +321,10 @@ onMounted(async () => {
       const saved=await api<Preferences>('preferences')
       theme.value=saved.theme;applyTheme(saved.theme);byMode=saved.byMode;remembered=saved.selection;preferenceNotice.value=saved.notice||''
     } catch { preferenceNotice.value='暂时无法读取上次设置，本次先使用默认设置。' }
-    await refresh();await nextTick();rememberReady=true;timer = setTimeout(poll, 500)
+    await refresh();await nextTick()
+    const initial=sessionStorage.getItem('on-start');sessionStorage.removeItem('on-start')
+    if(initial){libraryTab.value=initial==='manual'?'edit':'account';importing.value=true}
+    rememberReady=true;timer = setTimeout(poll, 500)
   } catch (e) { error.value = String(e) }
 })
 onUnmounted(() => { disposed = true; clearTimeout(timer) })
@@ -357,7 +360,7 @@ function issuePath(path: string) { return Object.entries(fieldNames).find(([key]
           <div class="step-line"><span>01</span><h2>我的卡库</h2></div>
           <p>{{ state.account.counts.members }} 张成员 · {{ state.account.counts.snaps }} 张留影 · TGW {{ state.account.vipRank ?? '未知' }}</p>
           <p v-if="excludedCards && poolForMode" class="warning">当前模式可用 {{poolForMode.members.eligible}} 张成员卡、{{poolForMode.snaps.eligible}} 张留影。{{excludedCards}} 张卡暂不参加计算。</p>
-          <p class="status-text">{{ state.account.validation.ready ? '卡库已准备好' : '请补充缺少的养成信息' }}</p>
+          <p class="status-text">{{ state.account.counts.members<5||state.account.counts.snaps<5?'请至少添加 5 张成员和 5 张留影':state.account.validation.ready ? '卡库已准备好' : '请补充缺少的养成信息' }}</p>
           <button :disabled="locked" @click="openLibrary" aria-haspopup="dialog">管理卡库</button><p v-if="state.exportWatch.candidate" class="small" role="status">发现新的导出文件，打开更新入口查看差异。</p>
         </article>
         <article>
@@ -370,7 +373,7 @@ function issuePath(path: string) { return Object.entries(fieldNames).find(([key]
         <article>
           <div class="step-line"><span>03</span><h2>自动配队</h2></div>
           <p>按当前条件寻找合适队伍。</p><p class="status-text">{{ params.budgetMs===0 ? (!arena && params.missCount ? '不限时搜索，随后复核断连情景' : '不限时，搜索并尝试证明最优') : `计算时间 ${params.budgetMs / 1000} 秒` }} · 可随时取消</p>
-          <button class="primary" :disabled="locked || !state.account.validation.ready || !!modeIssue || compareAll && !batchCount || !arena && (perfectRateInvalid || missCountInvalid)" @click="start">{{ submitting ? '正在启动…' : '开始自动配队' }}</button>
+          <button class="primary" :disabled="locked || state.account.counts.members<5 || state.account.counts.snaps<5 || !state.account.validation.ready || !!modeIssue || compareAll && !batchCount || !arena && (perfectRateInvalid || missCountInvalid)" @click="start">{{ submitting ? '正在启动…' : '开始自动配队' }}</button>
         </article>
       </section>
 

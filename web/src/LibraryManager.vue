@@ -92,7 +92,7 @@ function updated(result: LibraryUpdated) {
           <button :disabled="editor.blocked || editor.dirty || !editor.journal.canRedo" @click="editor.commit('redo')">重做</button>
           <button :disabled="editor.blocked || editor.dirty || !editor.journal.modified" @click="editor.commit('restore')">恢复原始养成</button>
         </div>
-        <div v-if="tab === 'edit' && section === 'cards' && editor?.journal" class="library-footer-group library-pagination" aria-label="卡牌分页">
+        <div v-if="tab === 'edit' && section === 'cards' && editor?.journal && !editor.batchOpen" class="library-footer-group library-pagination" aria-label="卡牌分页">
           <button :disabled="editor.blocked || editor.page <= 0" @click="editor.turnPage(-1)">上一页</button>
           <span class="small">{{ editor.page + 1 }} / {{ editor.pageCount }}</span>
           <button :disabled="editor.blocked || editor.page+1 >= editor.pageCount" @click="editor.turnPage(1)">下一页</button>

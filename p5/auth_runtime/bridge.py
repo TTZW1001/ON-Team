@@ -25,11 +25,14 @@ def once(value):
         return login_once(value)
     def deny(*a,**kw):raise RuntimeError('offline_probe_network_forbidden')
     socket.socket.connect=deny;socket.create_connection=deny;socket.getaddrinfo=deny
+    from tools.growth_login import Profile
+    path=Path(value['component'])/'sdk.xml'
+    Profile.from_resources(path if path.is_file() else path.with_name('sdk.bhk.xml'))
     import grpc
     from cryptography.hazmat.primitives.asymmetric import rsa
     ssl.create_default_context();grpc.ssl_channel_credentials()
     return {'python':sys.version.split()[0],'grpc':grpc.__version__,'tlsAvailable':True,
-        'liveEnabled':False,'message':'本机运行环境和离线 TLS 初始化可用；未连接游戏，真实登录仍未开放。'}
+        'liveEnabled':False,'message':'本机运行环境、渠道配置及 TLS 初始化可用，未连接游戏。'}
 
 def login_once(value):
     """Single-attempt personal path; invoked only by the explicit native command."""

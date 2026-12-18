@@ -32,7 +32,7 @@ $('theme-toggle').onclick = async () => {
 function hide(id, value) { $(id).hidden = value }
 function render(state) {
   token = state.token; busy = state.busy
-  if (state.ready && !busy) { location.replace('/'); return }
+  if (state.ready && !busy) { if(['login','manual'].includes(lastRequest?.action)) sessionStorage.setItem('on-start',lastRequest.action);location.replace('/'); return }
   const facts = state.pending
   rawImport = state.rawImport
   document.body.classList.toggle('in-flow', busy || !!facts || !!rawImport)
@@ -92,6 +92,8 @@ async function submit(action, value) {
   }
 }
 function chooseFile() { $('account').value = ''; $('account').click() }
+$('login').onclick=()=>submit('login',{})
+$('manual').onclick=()=>submit('manual',{})
 $('choose').onclick = chooseFile
 $('replace').onclick = chooseFile
 $('raw-replace').onclick = chooseFile
@@ -100,7 +102,7 @@ $('account').onchange = async () => {
   const file = $('account').files[0]
   if (!file) return
   if (file.size > 16 * 1024 * 1024) { localError = '文件超过 16 MiB，请选择 OtoNote 导出的个人卡库 JSON。'; return }
-  try { $('raw-consent').checked = false; await submit('begin', { text: await file.text(), name: file.name }) }
+  try { $('raw-consent').checked = false; const text=await file.text();let format;try{format=JSON.parse(text)?.format}catch{};await submit(format==='on-team.library/1'?'archive':'begin',{text,name:file.name}) }
   catch { localError = '没有读到文件，请重新选择。' }
 }
 $('retry').onclick = () => { if (lastRequest) submit(lastRequest.action, lastRequest.value) }

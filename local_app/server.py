@@ -274,7 +274,7 @@ class Application:
                     card=self.catalog.cards[kind].get(str(identity))
                     reason=blocked.get(identity) or (f'激奏暂不可用 · {arena[identity]}' if identity in arena else None)
                     rules=self.catalog.edit_rules(kind,identity) if card else None
-                    cards[kind].append({'growth':growth,'original':originals[identity],
+                    cards[kind].append({'growth':growth,'original':originals.get(identity,growth),
                         'card':card or {'id':identity,'name':f'卡牌 #{identity}','character':'','thumbnail':None,'rarity':None},
                         'rules':rules,'excluded':reason})
             return {"revision":self.report["snapshot"]["revision"],"cultivation":self.journal.info(),
@@ -321,7 +321,7 @@ class Application:
     def revise(self,patch):
         if not self.gate.acquire(blocking=False):raise BusyError("请先取消后台任务再更新养成")
         try:
-            report,journal=self.journal.stage(self.report,patch)
+            report,journal=self.journal.stage(self.report,patch,self.catalog)
             if patch.get("operation","edit")=="edit":self.catalog.validate_edits(report,patch["changes"])
             self.catalog.refresh_coverage(report['snapshot']['player'])
             validation=self.validate(report)
@@ -497,6 +497,13 @@ class Handler(BaseHTTPRequestHandler):
             self.connection.settimeout(10)
             value=json.loads(self.rfile.read(length))
             if self.path=='/api/preferences':result=self.server.app.preferences.save(value)
+            elif self.path in ("/api/cards","/api/archive"):
+                from local_app.manual import export,catalog
+                app=self.server.app
+                with app.lock:result=export(app.report) if self.path.endswith("archive") else catalog(app.catalog,app.report)
+            elif self.path=="/api/component":
+                from install_component import configure
+                result=configure(value)
             elif self.path=="/api/import":
                 if not isinstance(value.get("text"),str):raise InputError("请选择 OtoNote JSON 文件")
                 result=self.server.app.import_account(value["text"].encode("utf-8"),value.get("confirmUnowned") is True)

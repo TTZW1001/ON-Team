@@ -46,6 +46,15 @@ async function load(){
     available.value=s.available;vault.value=s.vaultAvailable;account.value=s.account||'';savedAccount.value=account.value;hasPassword.value=s.hasSavedPassword;rememberPassword.value=s.hasSavedPassword
   }catch{available.value=false}finally{checking.value=false}
 }
+const componentPath=ref('')
+async function configure(){
+ checking.value=true;error.value=''
+ try{
+   const result=await api<{message:string}>('component',{path:componentPath.value})
+   componentPath.value='';await load();emit('notice',result.message)
+ }catch(e){error.value=String(e)}
+ finally{checking.value=false}
+}
 async function read(){
   if(running.value||updating.value||props.disabled)return
   running.value=true;cancelling.value=false;error.value=''
@@ -79,7 +88,11 @@ onBeforeUnmount(()=>{disposed=true;stopped=true;password.value='';if(running.val
         <button v-if="hasPassword||savedAccount" type="button" :disabled="running" @click="forget">清除登录信息</button>
       </fieldset></form>
     </template>
-    <p v-else>当前安装中没有可用的账号读取组件。可以使用「导入文件」。</p>
+    <p v-else>需要先配置港澳台服 SDK。也可以使用「导入文件」。</p>
+    <details :open="!available && !checking"><summary>配置与校验登录组件</summary>
+    <p class="small">输入自行取得的 sdk.bhk.xml 文件或导出工具目录。仅保存在本机，校验不会发起登录。</p>
+    <input v-model="componentPath" aria-label="SDK 文件路径" placeholder="SDK 文件或目录路径" :disabled="checking||busy">
+    <button :disabled="checking||busy||(!available&&!componentPath.trim())" @click="configure">{{ componentPath.trim()?'校验并保存':'校验本机组件' }}</button></details>
     <div ref="feedback"><div v-if="running" role="status"><p>{{cancelling?'正在取消…':progress?.status==='running'?progress.message:'正在准备读取账号…'}}</p><progress aria-label="正在读取账号"></progress><button :disabled="cancelling||!!progress?.message.includes('保存卡库')" @click="cancel">取消读取</button></div>
     <div v-if="updating" role="status"><p>{{updateMessage}}</p><progress aria-label="正在更新游戏资料"></progress><button @click="cancel">停止继续导入</button></div>
     <p v-if="error" class="warning" role="alert">{{error}}</p>

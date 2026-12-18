@@ -1,18 +1,54 @@
-# ON-Team
+<div align="center">
+  <img src="desktop/src-tauri/icons/icon.png" width="100" alt="ON-Team">
+  <h1>ON-Team</h1>
+  <p>OurNotes 港澳台服 Windows 本地配队助手</p>
+  <img alt="版本 0.6.0" src="https://img.shields.io/badge/version-v0.6.0-26734D">
+  <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D4">
+  <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-25687B">
+  <img alt="Rust" src="https://img.shields.io/badge/Rust-core-984724">
+  <img alt="Vue 3" src="https://img.shields.io/badge/Vue-3-438568">
+</div>
 
-Windows x64 本地配队助手。支持自由、挑战、试炼和激奏舞台。当前内部验收版为 0.5.9-alpha.6，尚未公开发行。评分、活动收益和推荐队伍依赖当前资料、有效卡池和输入条件。不限时搜索仍可能因随机区间或跨名次证明条件未满足而不能证明全局最优。
+## 下载安装
 
-## 安装与迁移
+v0.6.0 当前仅供私下验收，尚无公开下载。请从随附文件中选择一种，使用 PowerShell 的 `Get-FileHash` 与 `SHA256SUMS.txt` 核对。推荐 Windows 11 x64 和 WebView2 Runtime。
 
-- 需要 Windows 11 和 WebView2 Runtime。先用 PowerShell 的 Get-FileHash 对照 SHA256SUMS.txt。
-- 安装版运行 win64-setup.exe，选择安装位置。升级前退出程序，重新运行安装器。数据保存在 %LOCALAPPDATA%\io.github.ttzw1001.onteam。卸载默认保留数据。请勿将安装路径指向便携版或用户数据目录。
-- 便携版将 win64-portable.zip 完整解压至可写目录，保留 portable.flag，运行 ON-Team.exe。升级时解压到新目录，关闭程序后复制整个 data 目录。不要将自己的 data 目录再打包分发。
-- 第一次启动展开“从旧版导入数据”，选 OurNotes 实验版、正式版或手动选择原数据目录（含 state 和 baseline）。先备份并关闭旧程序。迁移会校验卡库、复制养成历史和有效资料，保留已有目标偏好，不覆盖已有卡库。多份档案不会自动合并。便携版同样可从旧版导入。
-- 新用户从 OtoNote JSON 建立卡库。首次下载资料需要联网。账号读取需要另外配置，仅在已有卡库中主动触发。Windows 凭据按数据路径隔离，不导出密码、令牌或复制原凭据。更换路径后需要自行重新登录。旧凭据仍在原凭据管理器中。
-- 可选组件须自行合法取得，目录需含匹配清单 FILES.sha256.json、runtime 和 sdk.xml 或 sdk.bhk.xml。在源码目录运行 `python install_component.py "组件路径"`，便携版追加 `--portable "解压后的 ON-Team 目录"`。只安装校验过的运行时和配置。卸载后若不再需要记住的账号，请在卸载前使用忘记功能。SDK 和外部 Python 运行时不随包分发。
-- 不支持从空白手工建库、任意新增未持有卡牌或完整档案一键导出。备份请退出程序并复制数据目录，妥善保管个人数据。
+- **安装版** 运行 `ON-Team-v0.6.0-win64-setup.exe`，按中文向导选择目录。退出后可覆盖升级。卸载默认保留 `%LOCALAPPDATA%\io.github.ttzw1001.onteam`。安装位置请避开数据目录和便携版目录。
+- **便携版** 完整解压 `ON-Team-v0.6.0-win64-portable.zip` 到可写目录，保留 `portable.flag`，启动 `ON-Team.exe`。升级时退出程序，将旧版整个 `data` 文件夹复制到新解压的程序旁。
+
+## 第一次使用
+
+首次准备游戏资料需要联网。已有有效缓存时可继续使用本地资料。
+
+![首次建库](docs/screens/welcome.png)
+
+1. **登录游戏账号** 打开登录页，确认港澳台服渠道配置后，由本人发起读取。此操作可能使游戏客户端退出登录。同步以账号返回的养成为准，未读到的项目保留。未匹配的记录等待资料更新。
+2. **导入档案** 选择 OtoNote 导出的 JSON 或 ON-Team 养成档案。
+3. **手动创建空白卡库** 按角色、卡名、编号或稀有度筛选，分别勾选成员和留影。新增时留空采用对应最低合法值，批量编辑时留空保留原值。另可设置乐器、角色评级和 TGW。手动建库默认乐器未持有，评级和 TGW 从最低值开始。
+4. **从旧版导入数据** 先关闭旧程序并备份，选择实验版、正式版或包含 state 和 baseline 的数据目录。迁移保留养成历史和可用资料，已有偏好优先，已有卡库不会被覆盖。
+
+![卡库批量管理](docs/screens/cards.png)
+
+在「管理卡库 → 修改养成 → 成员与留影 → 添加与批量管理」导出或导入当前养成档案，覆盖成员、留影、乐器、角色评级和 TGW。导入可撤销。需要保留历史、偏好及待映射记录时，请退出后备份完整数据目录。
+
+## 登录组件
+
+![登录更新](docs/screens/login.png)
+
+两种包均内置独立运行时，无需安装 Python。官方渠道配置未获得再分发许可确认，包内不提供 SDK XML。展开「配置与校验登录组件」，输入合法取得的本地配置文件或所在目录的完整路径并校验。本机已有配置可直接校验。配置保存在 `%LOCALAPPDATA%\ON-Team-Components`，同一 Windows 用户的两个版本共享。组件校验不会登录。密码可选用 Windows 凭据管理器保存，随数据路径隔离，迁移后需重新登录。卸载前可在登录页忘记凭据。
+
+## 配队和限制
+
+添加至少五张成员和五张留影，补齐必要养成，再选择歌曲、难度、演出模式与目标，开始自动配队。支持自由演出、挑战演出、试炼乐曲和激奏舞台。收益与评级均为模型估算。旧资料或未知规则可能缩小可用卡池。不限时也可能因 LUCK 区间重叠或跨名次搜索范围有限而无法证明全局最优。
+
+## 致谢
+
+感谢 [ournotes-deck](https://github.com/empty-sekai/ournotes-deck) 的模拟与搜索、[nnnotes](https://github.com/MetaSekaiLab/nnnotes) 的资料处理、[OtoNote](https://github.com/stonesver/otonote) 和 ournotes-growth-exporter 的档案与读取实现，以及 Moenotes、Haneoka 的资料服务。桌面安装与产品整理参考 GBP-Team。详见[第三方声明](THIRD_PARTY_NOTICES.md)和[读取组件说明](p5/NOTICE.md)。
 
 ## 独立构建
+
+仅源码构建需要预备匹配 `p5/component-pin.json` 的独立运行时。将获准使用的 `FILES.sha256.json` 和对应 `runtime` 置于工程根目录的 `local-runtime` 下，不放入 SDK 或账号文件。该目录不纳入 Git。
+
 
 Windows x64、VS 2022 C++ 工具链、Rust stable MSVC、Python 3.12、Node.js 22+。在隔离 Python 环境中执行以下命令。首次安装依赖及 Tauri NSIS 工具需要联网。
 
