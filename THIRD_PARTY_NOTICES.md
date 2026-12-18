@@ -9,7 +9,7 @@
 | NumPy 1.26.4 / PyCryptodome 3.23.0 / Pillow 10.4.0 / PyYAML 6.0.3 / setuptools | nnnotes 导入所需的本机运行依赖 | BSD、公共领域/BSD、HPND/MIT 等各自许可；完整声明在 resources/licenses 下 |
 | OtoNote（格式与工具研究） | `6140b80cb515c518a754b29ee79ae90400113bb5`，https://github.com/stonesver/otonote | MIT |
 | Vue、Vite、TypeScript 与构建依赖 | `web/package-lock.json` 固定安装解析结果 | 各依赖 LICENSE；Vue/Vite 为 MIT、TypeScript 为 Apache-2.0 |
-| psutil 7.2.2 | `local_app/requirements.txt` | BSD-3-Clause |
+| psutil 7.2.2 | `requirements.txt` | BSD-3-Clause |
 | WanaKana 5.3.1 | https://github.com/WaniKani/WanaKana ，锁定于 `web/package-lock.json` | MIT；仅将公开假名机械转写为罗马音，不推断汉字读法或翻译 |
 | Tauri 2.12.5 / wry / tao / Tauri CLI 2.12.4 | `desktop/src-tauri/Cargo.lock`、`desktop/package-lock.json` | MIT OR Apache-2.0 等各自许可；完整声明随包保留 |
 | CPython 3.12.6 / psutil 7.2.2 | 通过 PyInstaller 6.19.0 打包本机数据适配层 | Python PSF 及附带组件许可、BSD-3-Clause；PyInstaller 采用其完整 GPL 与 bootloader exception 声明 |
@@ -17,7 +17,7 @@
 
 随包 resources/licenses 收录许可文本、部分对应源码与组件清单。第三方 Rust 引擎位于 third_party/ournotes-deck，资料投影使用 third_party/nnnotes。登录桥和养成解码所用 MIT 来源及修改见 p5/NOTICE.md。安装钩子参考同作者 GBP-Team 的安装保护。
 
-游戏 Master、曲谱、图片及名称权利归原权利方。运行时按需访问 Moenotes 和 Haneoka 数据源，不将游戏数据、图像、SDK 配置或私人凭据随包分发。Logo 为项目方提供的原图，仅转换为 Windows 多尺寸图标，公开使用权待确认。旧版许可证清单仍需按最终锁文件逐项复核，未签署公开发布结论。
+游戏 Master、曲谱、图片及名称权利归原权利方。运行时按需访问 Moenotes 和 Haneoka 数据源，不将游戏数据、图像、SDK 配置或私人凭据随包分发。Logo 为项目方提供的原图，仅转换为 Windows 多尺寸图标，README 截图仅用于展示界面。图标和截图中的游戏素材不包含在上游代码许可中。本仓库未为项目自有代码另行指定开源许可证。二进制分发前仍需按最终锁文件复核随包依赖。
 
 ## 0.6.0 登录运行时
 
