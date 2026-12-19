@@ -175,6 +175,38 @@ def test_reward_goals_use_grade_rewards_and_route_multipliers(app):
         catalog.normalize(dict(base,mode='challenge',goal='challengePt'))
 
 
+def test_badge_preview_and_exact_ranking_against_all_bindings(app):
+    from local_app.song_comparison import score_bounds
+    report=copy.deepcopy(app.report)
+    eligible=report['snapshot']['eligible']
+    cards=sorted(card for _,card in fixed_team(app))
+    eligible['members']=[row for row in eligible['members'] if row['id'] in cards]
+    eligible['snaps']=eligible['snaps'][:1]
+    snap=eligible['snaps'][0]['id']
+    request=app.catalog.normalize(dict(mode='free',goal='items',eventId=3,musicId=100001,
+                                      scoreId=10000103,budgetMs=0,perfectRate=99,boost=3))
+    def evaluate(**extra):
+        messages=[]
+        app.execute(report,request|extra,messages.append,wall=10)
+        return next(m for m in messages if m['type']=='result'),messages
+
+    result,messages=evaluate()
+    assert result['search']['optimality']=='proven'
+    quick=next(m for m in messages if m.get('phase')=='quick')['search']['teams'][0]
+    assert quick['estimatedItems']==quick['objective'] and quick['eventBonusPercent'] is not None
+    # Five leaders, each with the single Snap unused or attached to one of five slots.
+    all_teams=[]
+    for leader in cards:
+        members=[card for card in cards if card!=leader]
+        members.insert(2,leader)
+        for slot in range(6):
+            row,_=evaluate(operation='fixed',members=members,snaps=[snap if i==slot else None for i in range(5)])
+            all_teams.append(row['teams'][0])
+    def key(t):
+        return (-score_bounds(t,'items')[0],-t['power'],t['members'],[i or 0 for i in t['snaps']])
+    assert list(map(key,result['teams']))==sorted(map(key,all_teams))[:3]
+
+
 def test_library_exposes_master_groups_and_display_bonuses_without_writing(app):
     files=(app.report_path,app.journal.path)
     before=[p.read_bytes() if p.exists() else None for p in files]

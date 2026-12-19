@@ -400,8 +400,27 @@ fn live(data:&DeckData,event_items:&BTreeMap<i64,i64>,s:&Value,request:&Value,st
     let budget=request["budgetMs"].as_u64().filter(|n| *n==0 || (minimum..=600000).contains(n)).ok_or("搜索预算超出允许范围")?;
     let unlimited=budget==0;
     let result_limit=result_limit(request);
+    let pool=Pool::new(&data.master,&roster)?;
+    let deck_bonus=|d:&RecommendedDeck| -> Result<i32,ournotes_sim::Error> {
+        let deck=pool.deck(d.members,d.snaps,[0,1,2,3,4])?;
+        let m:Vec<_>=deck.members.iter().map(|&i|bonus::event_member(&data.master,&pool.members[i])).collect();
+        let s:Vec<_>=deck.snaps.iter().map(|&i|i.map(|i|bonus::event_snap(&pool.snaps[i]))).collect();
+        let mr:Vec<_>=m.iter().map(Some).collect();let sr:Vec<_>=s.iter().map(|s|s.as_ref()).collect();
+        let effect=if goal=="items" {event::EVENT_ITEM} else {event::EVENT_POINT};
+        event::total_effect_10000_deck(&[event::event_effects(&data.master,event_id)],&mr,Some(&sr),effect)
+    };
     let report_search = |out: &RecommendationOutcome| {
         let mut value=summary(out);
+        // Search results already contain the selected payout. Avoid a fixed
+        // replay on each progress tick; Miss scenarios still need final review.
+        if goal=="items" && miss_count==0 {
+            for (team,deck) in value["teams"].as_array_mut().unwrap().iter_mut().zip(&out.results) {
+                team["estimatedItems"]=team["objective"].clone();
+                if let Ok(bonus)=deck_bonus(deck) {
+                    team["eventBonusPercent"]=json!(event::as_percentage(bonus));
+                }
+            }
+        }
         if miss_count>0 && goal!="power" {
             value["optimality"]=json!("unproven");
             value["objectiveUpperExact"]=Value::Null;
@@ -470,7 +489,6 @@ fn live(data:&DeckData,event_items:&BTreeMap<i64,i64>,s:&Value,request:&Value,st
         }
     }
     send(json!({"type":"progress","phase":"evaluating","search":last}));
-    let pool=Pool::new(&data.master,&roster)?;
     let mut teams=Vec::new();
     let miss_evaluations: Option<Vec<RecommendationRequest>> = miss_plays.as_ref().map(|plays| plays.iter()
         .map(|execution| serde_json::from_value(json!({"format":"ournotes-deck.search-request/1",
@@ -552,12 +570,7 @@ fn live(data:&DeckData,event_items:&BTreeMap<i64,i64>,s:&Value,request:&Value,st
             }
             values.insert((*key).into(),json!(minimum));
         }
-        let deck=pool.deck(d.members,d.snaps,[0,1,2,3,4])?;
-        let m:Vec<_>=deck.members.iter().map(|&i|bonus::event_member(&data.master,&pool.members[i])).collect();
-        let s:Vec<_>=deck.snaps.iter().map(|&i|i.map(|i|bonus::event_snap(&pool.snaps[i]))).collect();
-        let mr:Vec<_>=m.iter().map(Some).collect();let sr:Vec<_>=s.iter().map(|s|s.as_ref()).collect();
-        let effect=if goal=="items" {event::EVENT_ITEM} else {event::EVENT_POINT};
-        let b=event::total_effect_10000_deck(&[event::event_effects(&data.master,event_id)],&mr,Some(&sr),effect)?;
+        let b=deck_bonus(d)?;
         values.insert("eventBonusPercent".into(),json!(event::as_percentage(b)));
         values.insert("members".into(),json!(d.members));values.insert("snaps".into(),json!(d.snaps));
         values.insert("leaderId".into(),json!(d.members[2]));values.insert("power".into(),json!(d.power));

@@ -4,7 +4,7 @@
 
 | 组件 | 固定版本/来源 | 源码许可 |
 |---|---|---|
-| ournotes-deck / ournotes-sim / ournotes-search | `79323938022a1a586e259376de5fb60c6c688c8b`，https://github.com/empty-sekai/ournotes-deck | MIT OR Apache-2.0，保留原 LICENSE-MIT / LICENSE-APACHE |
+| ournotes-deck / ournotes-sim / ournotes-search | `79323938022a1a586e259376de5fb60c6c688c8b`（ON-Team v0.6.4 修改了 ournotes-search 的活动徽章搜索路径选择），https://github.com/empty-sekai/ournotes-deck | MIT OR Apache-2.0，保留原 LICENSE-MIT / LICENSE-APACHE |
 | nnnotes 0.3.0（公开数据投影、谱面及歌曲时长元数据读取） | `3bf0cd4dffe3ed61af332249c0d26c7cc5614e15`，https://github.com/MetaSekaiLab/nnnotes | MIT；原源码未修改，相关许可随包保留 |
 | NumPy 1.26.4 / PyCryptodome 3.23.0 / Pillow 10.4.0 / PyYAML 6.0.3 / setuptools | nnnotes 导入所需的本机运行依赖 | BSD、公共领域/BSD、HPND/MIT 等各自许可；完整声明在 resources/licenses 下 |
 | OtoNote（格式与工具研究） | `6140b80cb515c518a754b29ee79ae90400113bb5`，https://github.com/stonesver/otonote | MIT |

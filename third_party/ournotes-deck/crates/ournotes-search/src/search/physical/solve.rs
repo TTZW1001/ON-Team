@@ -364,7 +364,11 @@ pub(crate) fn solve_physical_impl(
                         && bounds.resource_worthwhile(pool, &plan.domain, &orders, engine.correlated)?;
                     engine.warm = warm::Warm::new(&plan.domain, bounds, &orders);
                     engine.rec.end(&mut engine.tel);
-                    if bounds.is_pt() && !bounds.prefers_compositions() {
+                    // Badge tiers depend on both the slot pairing and the score. Bound each
+                    // member/Snap pair together instead of enumerating bindings for every
+                    // member composition. Leave certified lottery searches on their own path.
+                    let joint_items = engine.certified.is_none() && matches!(metric, Metric::RankedEventItems { .. });
+                    if bounds.is_pt() && (joint_items || !bounds.prefers_compositions()) {
                         engine.tel.environment.traversal = Traversal::Joint;
                         // The maximum-bonus warmup fills the Top-K; one already full (from the deck payoff ranking)
                         // leaves it nothing to do, and its pruned walk to a first leaf would repeat the search's.
