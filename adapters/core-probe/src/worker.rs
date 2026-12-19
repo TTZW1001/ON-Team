@@ -98,6 +98,7 @@ fn report(result: Result<(), Box<dyn std::error::Error>>) -> i32 {
 struct LoadedData {
     data: DeckData,
     card_scope: card_scope::CardScope,
+    event_items: BTreeMap<i64,i64>,
     baseline: Option<String>,
     scoped: Option<ScopedRoster>,
 }
@@ -176,7 +177,14 @@ fn load(source: &str, digest: String, baseline_path: Option<&String>) -> Result<
         }
         data.master.reindex()?;
     }
-    Ok(LoadedData { data, card_scope, baseline: baseline_path.cloned(), scoped: None })
+    // EventRow does not expose the badge ID. Keep it from the validated source.
+    let events=&master["MasterEvent"];
+    let columns=events["columns"].as_array().unwrap();
+    let id=columns.iter().position(|v|v=="_id").unwrap();
+    let item=columns.iter().position(|v|v=="_eventItemId").unwrap();
+    let event_items=events["rows"].as_array().unwrap().iter()
+        .filter_map(|row|Some((row[id].as_i64()?,row[item].as_i64()?))).collect();
+    Ok(LoadedData { data, event_items, card_scope, baseline: baseline_path.cloned(), scoped: None })
 }
 
 fn file_request(args:&[String],cache:&mut Option<LoadedData>)->Result<(),Box<dyn std::error::Error>> {
@@ -207,7 +215,7 @@ fn work(path:&str,baseline:Option<&String>,raw_snapshot:&str,request:Value,cache
         *cache=Some(load(&source,digest,baseline)?);
     }
     drop(source);
-    let LoadedData {data,card_scope,scoped,..}=cache.as_mut().unwrap();
+    let LoadedData {data,event_items,card_scope,scoped,..}=cache.as_mut().unwrap();
     let digest: [u8;32]=Sha256::digest(raw_snapshot.as_bytes()).into();
     let arena=request["mode"]=="arena";
     let dataset=data.sha256.as_deref().ok_or("缺少数据摘要")?;
@@ -259,7 +267,7 @@ fn work(path:&str,baseline:Option<&String>,raw_snapshot:&str,request:Value,cache
         } else {
             let data=&*data;
             worker_threads::for_each(entries.len(),worker_threads::count(),|index| {
-                song(index, || live(data,s,&entries[index],Instant::now(),&boost_counts,&challenge_counts,1));
+                song(index, || live(data,event_items,s,&entries[index],Instant::now(),&boost_counts,&challenge_counts,1));
             });
         }
         return Ok(());
@@ -268,7 +276,7 @@ fn work(path:&str,baseline:Option<&String>,raw_snapshot:&str,request:Value,cache
         let source=arena::Source::load(data,path)?;
         return arena_song(data,&source,s,&request,start);
     }
-    live(data,s,&request,start,&boost_counts,&challenge_counts,worker_threads::count())
+    live(data,event_items,s,&request,start,&boost_counts,&challenge_counts,worker_threads::count())
 }
 
 fn song(index:usize, calculate:impl FnOnce()->Result<(),Box<dyn std::error::Error>>) {
@@ -288,7 +296,7 @@ fn arena_song(data:&mut DeckData,source:&arena::Source,s:&Value,row:&Value,start
     result
 }
 
-fn live(data:&DeckData,s:&Value,request:&Value,start:Instant,boost_counts:&[i64],challenge_counts:&[i64],threads:usize)->Result<(),Box<dyn std::error::Error>> {
+fn live(data:&DeckData,event_items:&BTreeMap<i64,i64>,s:&Value,request:&Value,start:Instant,boost_counts:&[i64],challenge_counts:&[i64],threads:usize)->Result<(),Box<dyn std::error::Error>> {
     let dataset=data.sha256.as_deref().ok_or("缺少数据摘要")?;
     let p=&s["player"];
     if p["characterRanks"]["coverage"]!="complete" || p["bandItemFacts"]["coverage"]!="complete" {
@@ -375,19 +383,17 @@ fn live(data:&DeckData,s:&Value,request:&Value,start:Instant,boost_counts:&[i64]
     let goal=request["goal"].as_str().ok_or("请选择目标")?;
     if mode=="challenge" && goal=="power" {return Err("挑战演出请选择活动 PT 或歌曲分数目标".into());}
     let reward_key=if matches!(goal,"items"|"challengePt") {"estimatedReward"} else {"estimatedPt"};
+    let route=if mode=="challenge" {event::EventResultRoute::ChallengePlayed{event_id}} else {event::EventResultRoute::NormalPlayed};
+    let badges=event_items.get(&event_id).filter(|&&item| {
+        if trial || item<=0 {return false;}
+        let ranks=event::rank_rows_of_group(&data.master,music.live_score_rank_group);
+        !ranks.is_empty() && ranks.iter().all(|rank|
+            event::ranked_event_reward(&data.master,event_id,&route,rank.live_score_rank)
+                .is_ok_and(|r| r.resource_type==1 && r.resource_id==item && r.resource_count>=0))
+    }).map(|item|json!({"kind":"rankedEventItems","eventId":event_id,"resourceType":1,"resourceId":item}));
     let metric=match goal {
         "challengePt" if mode=="free" && selected.event_type==1 => json!({"kind":"clientChallengePoints","eventId":event_id}),
-        "items" if !trial => {
-            let route=if mode=="challenge" {event::EventResultRoute::ChallengePlayed{event_id}} else {event::EventResultRoute::NormalPlayed};
-            let mut resource=None;
-            for rank in event::rank_rows_of_group(&data.master,music.live_score_rank_group) {
-                let row=event::ranked_event_reward(&data.master,event_id,&route,rank.live_score_rank)?;
-                let item=(row.resource_type,row.resource_id);
-                if resource.replace(item).is_some_and(|prev|prev!=item) {return Err("不同评级的活动道具不一致".into());}
-            }
-            let (kind,id)=resource.ok_or("缺少活动奖励评级")?;
-            json!({"kind":"rankedEventItems","eventId":event_id,"resourceType":kind,"resourceId":id})
-        }
+        "items"=>badges.clone().ok_or("此活动没有可确定的单局徽章奖励")?,
         "pt"=>pt.clone(),"score"=>json!({"kind":"score"}),"power"=>json!({"kind":"power"}),_=>return Err("目标不支持".into())};
     let reward=if matches!(goal,"score"|"power") {&pt} else {&metric};
     let minimum=if request["comparisonPass"]==true {200}else{3000};
@@ -475,6 +481,17 @@ fn live(data:&DeckData,s:&Value,request:&Value,start:Instant,boost_counts:&[i64]
     let evaluation: RecommendationRequest = serde_json::from_value(json!({"format":"ournotes-deck.search-request/1","strategy":{"kind":"exhaustive"},
         "execution":live,"scenario":scenario,"context":context,"metric":reward,"k":1,
         "limits":{"timeLimitMs":4000,"maxCandidates":1,"cacheEntries":128}}))?;
+    // Only evaluate missing payouts for the selected decks. The search metric,
+    // its exact objective and the optimality certificate remain unchanged.
+    let mut additional=Vec::new();
+    if !trial && reward_key!="estimatedPt" {
+        additional.push(("estimatedPt",serde_json::from_value::<Metric>(pt.clone())?));
+    }
+    if goal!="items" {
+        if let Some(items)=badges {
+            additional.push(("estimatedItems",serde_json::from_value::<Metric>(items)?));
+        }
+    }
     let rank_group=music.live_score_rank_group;
     let reusable_reward = |d:&RecommendedDeck| matches!(goal,"pt"|"challengePt"|"items") && d.expected_score.is_some() && d.expected_payoff.is_some() && d.score_summary.is_some();
     let needs_replay=|d:&RecommendedDeck| trial || (miss_count==0 && !reusable_reward(d));
@@ -514,6 +531,26 @@ fn live(data:&DeckData,s:&Value,request:&Value,start:Instant,boost_counts:&[i64]
             values.insert(reward_key.into(),json!(average(&row.expected_payoff)));
             values.insert(format!("{reward_key}Exact"),json!(row.expected_payoff));
             add_ranks(&mut values,&data.master,rank_group,row.expected_score.as_ref(),row.score_summary.as_ref());
+        }
+        if goal=="items" {
+            values.insert("estimatedItems".into(),values["estimatedReward"].clone());
+            if let Some(cases)=values.get_mut("missCases").and_then(Value::as_array_mut) {
+                for case in cases {case["estimatedItems"]=case["estimatedReward"].clone();}
+            }
+        }
+        for (key,metric) in &additional {
+            let mut minimum:Option<f64>=None;
+            let requests=miss_evaluations.as_deref().unwrap_or_else(||std::slice::from_ref(&evaluation));
+            for (index,request) in requests.iter().enumerate() {
+                let mut check=request.clone();
+                check.metric=metric.clone();
+                let out=auxiliary::evaluate_fixed(data,&roster,&check,d.members,d.snaps)?;
+                if !matches!(out.completion,Completion::Complete) {return Err("固定队伍收益复核未完成".into());}
+                let amount=out.results.first().and_then(|r|average(&r.expected_payoff)).ok_or("固定队伍缺少收益")?;
+                if let Some(cases)=values.get_mut("missCases") {cases[index][*key]=json!(amount);}
+                minimum=Some(minimum.map_or(amount,|prev|prev.min(amount)));
+            }
+            values.insert((*key).into(),json!(minimum));
         }
         let deck=pool.deck(d.members,d.snaps,[0,1,2,3,4])?;
         let m:Vec<_>=deck.members.iter().map(|&i|bonus::event_member(&data.master,&pool.members[i])).collect();

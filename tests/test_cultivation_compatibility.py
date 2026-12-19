@@ -146,7 +146,8 @@ def test_reward_goals_use_grade_rewards_and_route_multipliers(app):
         return next(m['teams'][0] for m in messages if m['type']=='result')
     cp=evaluate('challengePt')
     items=evaluate('items')
-    assert cp['meanScore']==items['meanScore']==evaluate('pt')['meanScore']
+    pt=evaluate('pt')
+    assert cp['meanScore']==items['meanScore']==pt['meanScore']
     rank=cp['rankRange']['minimum']
     assert rank==cp['rankRange']['maximum']
     boost=next(r for r in catalog.boosts if r['count']==1)
@@ -157,9 +158,19 @@ def test_reward_goals_use_grade_rewards_and_route_multipliers(app):
                if r['_eventGroup']==group and r['_scoreRank']==rank)
     amount=count*(100+items['eventBonusPercent'])*boost['rewardMultiplier']//100
     assert score_bounds(items,'items')==(amount,amount)
-    assert 'estimatedPt' not in items
+    for team in (pt,cp,items,evaluate('power'),evaluate('score')):
+        assert team['estimatedPt']==items['estimatedPt']==pt['estimatedPt']
+        assert team['estimatedItems']==items['estimatedReward']
     missed=evaluate('items',missCount=1)
     assert missed['estimatedReward']==min(case['estimatedReward'] for case in missed['missCases'])
+    for key in ('estimatedItems','estimatedPt'):
+        assert missed[key]==min(case[key] for case in missed['missCases'])
+    pair=next(e for e in catalog.events if e['id']==3)['challengeSongs'][0]
+    base.pop('boost')
+    base.update(mode='challenge',**pair,scoreId=pair['musicId']*100+3,challengeConsumption=min(catalog.challenge_counts))
+    challenge=evaluate('items')
+    assert challenge['estimatedPt']==evaluate('pt')['estimatedPt']
+    assert challenge['estimatedReward']==evaluate('score')['estimatedItems']
     with pytest.raises(InputError,match='自由演出'):
         catalog.normalize(dict(base,mode='challenge',goal='challengePt'))
 

@@ -175,7 +175,17 @@ const trialTotal = computed(()=>{
   return j?.params.mode==='trial'&&rows?.length&&rows.length===r?.totalSongs&&rows.every(v=>v.bestTeam?.maxScore!=null) ? rows.reduce((sum,v)=>sum+(v.bestTeam?.maxScore ?? 0),0) : null
 })
 const rewardLabel=(goal?:Params['goal'])=>goal==='items'?'活动徽章':goal==='challengePt'?'挑战 PT':'活动 PT'
-const rewardAmount=(team?:Pick<Team,'estimatedReward'|'estimatedPt'>)=>number(team?.estimatedReward??team?.estimatedPt,2)
+type Payout = Pick<Team,'estimatedPt'|'estimatedItems'|'estimatedReward'>
+function payouts(team: Payout, goal?: Params['goal']) {
+  const pt = {label:'活动 PT', value:team.estimatedPt}
+  const items = {label:'活动徽章', value:team.estimatedItems ?? (goal==='items' ? team.estimatedReward : null)}
+  const rows = goal==='items' ? [items,pt] : [pt,items]
+  if (goal==='challengePt') rows.unshift({label:'挑战 PT',value:team.estimatedReward})
+  return rows.filter(row=>row.value!=null)
+}
+function payoutText(team?: Payout, goal?: Params['goal']) {
+  return team && payouts(team,goal).map(row=>number(row.value,2)+' '+row.label).join(' · ') || '—'
+}
 const targets = { items:'活动徽章最多', challengePt:'挑战 PT 获取最多', pt: '活动 PT 最高', score: '歌曲分数最高', power: '综合力最高' }
 const phases: Record<string,string> = { loading: '正在读取卡库与谱面', quick: '快速候选已就绪', refine: '继续搜索并检查模型范围内的证明', evaluating: '正在复算候选队伍的分数与收益', comparison: '正在整理队伍对比',comparingSongs:'正在比较歌曲',arenaProof:'正在搜索并尝试证明稳健最优',arenaCandidates:'正在生成激奏候选队伍',comparingRanks:'正在交叉比较激奏名次组合', done: '计算已结束', cancelled: '已取消' }
 const comparisons = computed(() => history.value.filter(h => compareIds.value.includes(h.id)))
@@ -477,11 +487,18 @@ function issuePath(path: string) { return Object.entries(fieldNames).find(([key]
         <details v-for="(team,index) in shownTeams" :key="`${team.musicId ?? 0}-${team.members.join('-')}-${team.snaps.join('-')}`" class="panel team-result" :open="index<3">
           <summary>
             <Thumbnail v-if="team.musicId" class="result-song-cover" :src="songsById.get(team.musicId)?.thumbnail" alt="" :generation="state.imageGeneration" />
-            <h3 :title="team.musicId ? songsById.get(team.musicId)?.originalTitle : undefined">{{teamTitle(team,index)}}</h3><span v-if="index>=3" class="small"> · {{['pt','items','challengePt'].includes(job?.params.goal??'')?rewardAmount(team)+' '+rewardLabel(job?.params.goal):job?.params.goal==='power'?number(team.power)+' 综合力':scoreText(team)+' 分'}}</span>
+            <h3 :title="team.musicId ? songsById.get(team.musicId)?.originalTitle : undefined">{{teamTitle(team,index)}}</h3><span v-if="index>=3" class="small"> · {{['pt','items','challengePt'].includes(job?.params.goal??'')?payoutText(team,job?.params.goal):job?.params.goal==='power'?number(team.power)+' 综合力':scoreText(team)+' 分'}}</span>
           </summary>
-          <div class="metrics"><div><span>综合力</span><strong>{{ number(team.power) }}</strong></div><div v-if="job?.params.mode!=='arena' && job?.params.goal!=='challengePt'"><span>{{job?.params.goal==='items'?'道具加成':'活动 PT 加成'}}</span><strong>{{ team.eventBonusPercent ?? '—' }}%</strong></div><div><span>{{ team.maxScore!=null ? '单次最高分 · 技能顺序最佳时' : team.missCases ? '最低情景均分' : team.arenaSummary?.worst ? (team.arenaSummary.complete?'全部组合最低平均估分':'已比较组合最低平均估分') : team.scoreInterval ? '平均估分区间' : '平均歌曲分数' }}</span><strong>{{ scoreText(team) }}</strong></div><div v-if="team.arenaSummary?.best"><span>已比较组合最高平均估分</span><strong>{{number(Math.floor(team.arenaSummary.best.lower))}} ～ {{number(Math.ceil(team.arenaSummary.best.upper))}}</strong></div><div v-if="job?.params.mode!=='arena' && job?.params.mode!=='trial'"><span>{{ team.missCases ? '最低情景平均' : '预计每局' }}{{rewardLabel(job?.params.goal)}}</span><strong>{{ rewardAmount(team) }}</strong></div></div>
+          <div class="metrics"><div><span>综合力</span><strong>{{ number(team.power) }}</strong></div><div v-if="job?.params.mode!=='arena' && job?.params.goal!=='challengePt'"><span>{{job?.params.goal==='items'?'道具加成':'活动 PT 加成'}}</span><strong>{{ team.eventBonusPercent ?? '—' }}%</strong></div><div><span>{{ team.maxScore!=null ? '单次最高分 · 技能顺序最佳时' : team.missCases ? '最低情景均分' : team.arenaSummary?.worst ? (team.arenaSummary.complete?'全部组合最低平均估分':'已比较组合最低平均估分') : team.scoreInterval ? '平均估分区间' : '平均歌曲分数' }}</span><strong>{{ scoreText(team) }}</strong></div><div v-if="team.arenaSummary?.best"><span>已比较组合最高平均估分</span><strong>{{number(Math.floor(team.arenaSummary.best.lower))}} ～ {{number(Math.ceil(team.arenaSummary.best.upper))}}</strong></div>
+            <template v-if="job?.params.mode!=='arena' && job?.params.mode!=='trial'">
+              <div v-for="reward in payouts(team,job?.params.goal)" :key="reward.label">
+                <span>{{ team.missCases ? '最低情景平均' : '预计每局' }}{{reward.label}}</span>
+                <strong>{{ number(reward.value,2) }}</strong>
+              </div>
+            </template>
+          </div>
           <p v-if="ratingText(team)" class="small">{{ratingText(team)}}<span v-if="team.maxScore!=null&&team.meanScore!=null"> · 平均分 {{number(team.meanScore,1)}}</span></p>
-          <p v-if="team.missCases" class="small">断连复核 · {{ team.missCases.map(c => `${c.name} ${rankText(c.minRank,c.maxRank)}（${rewardAmount(c)} ${rewardLabel(job?.params.goal)}）`).join(' · ') }}</p>
+          <p v-if="team.missCases" class="small">断连复核 · {{ team.missCases.map(c => `${c.name} ${rankText(c.minRank,c.maxRank)}（${payoutText(c,job?.params.goal)}）`).join(' · ') }}</p>
           <div class="slots">
             <div v-for="(id,slot) in team.members" :key="slot" class="slot">
               <div class="slot-caption">位置 {{ slot+1 }} <span v-if="team.leaderId===id" class="leader">队长</span></div>
@@ -497,9 +514,9 @@ function issuePath(path: string) { return Object.entries(fieldNames).find(([key]
       <section v-if="job?.result?.arenaComparison?.cases?.length" class="panel" aria-label="激奏名次组合比较"><details><summary>查看名次组合下的候选对比（{{job.result.arenaComparison.done}} / {{job.result.arenaComparison.total}}）</summary><p class="small">各列对应上方同一支队伍。分数为原引擎的平均估分或估分区间，不是名次概率加权。</p><div class="table-scroll"><table><thead><tr><th>各段名次</th><th v-for="(t,i) in shownTeams" :key="i">{{teamTitle(t,i)}}</th></tr></thead><tbody><tr v-for="r in job.result.arenaComparison.cases" :key="r.ranks.join('-')"><td>{{r.ranks.map(n=>`第${n}名`).join(' / ')}}</td><td v-for="(v,i) in r.scores" :key="i">{{number(Math.floor(v.lower))}} ～ {{number(Math.ceil(v.upper))}}</td></tr></tbody></table></div></details></section>
       <section v-if="job?.result?.songComparisons" class="panel" aria-label="歌曲比较"><h2>歌曲比较</h2>
         <p class="small">{{job.result.comparedCount}} / {{job.result.totalSongs}} 首已得到队伍。<span v-if="job.result.omittedSongs?.length"> 另有 {{job.result.omittedSongs.length}} 首没有所选难度的已验证谱面。</span></p>
-        <div class="table-scroll"><table><thead><tr><th>歌曲 / 难度</th><th>{{ job.params.mode==='trial'?'单次最高分':job.params.missCount ? '最低情景均分' : '平均估分' }}</th><th v-if="job.params.mode!=='arena'&&!job.params.missCount">预计评级</th><th v-if="job.params.mode!=='arena'&&job.params.mode!=='trial'">{{ job.params.missCount ? '最低情景平均' : '预计每局' }}{{rewardLabel(job.params.goal)}}</th><th>搜索状态</th></tr></thead><tbody>
+        <div class="table-scroll"><table><thead><tr><th>歌曲 / 难度</th><th>{{ job.params.mode==='trial'?'单次最高分':job.params.missCount ? '最低情景均分' : '平均估分' }}</th><th v-if="job.params.mode!=='arena'&&!job.params.missCount">预计评级</th><th v-if="job.params.mode!=='arena'&&job.params.mode!=='trial'">{{ job.params.missCount ? '最低情景平均' : '预计每局' }}收益</th><th>搜索状态</th></tr></thead><tbody>
           <tr v-for="r in job.result.songComparisons" :key="r.scoreId">
-            <td :title="songsById.get(r.musicId)?.originalTitle">{{songLabel(r)}}</td><td>{{r.bestTeam ? scoreText(r.bestTeam) : '尚未完成'}}</td><td v-if="job.params.mode!=='arena'&&!job.params.missCount">{{r.bestTeam?ratingText(r.bestTeam):'—'}}</td><td v-if="job.params.mode!=='arena'&&job.params.mode!=='trial'">{{rewardAmount(r.bestTeam)}}</td>
+            <td :title="songsById.get(r.musicId)?.originalTitle">{{songLabel(r)}}</td><td>{{r.bestTeam ? scoreText(r.bestTeam) : '尚未完成'}}</td><td v-if="job.params.mode!=='arena'&&!job.params.missCount">{{r.bestTeam?ratingText(r.bestTeam):'—'}}</td><td v-if="job.params.mode!=='arena'&&job.params.mode!=='trial'">{{payoutText(r.bestTeam,job.params.goal)}}</td>
             <td>{{r.error || (r.cannotBeatWinner ? '已证明不超过榜首' : r.comparisonKind==='rank' ? `初筛 · 每段第 ${job.result.screenRank} 名` : r.search?.optimality==='proven'&&r.search.completion==='Complete' ? '本曲卡池内最优' : r.comparisonKind==='allRanks' ? '已复核全部名次 · 未证明最优' : '当前候选 · 未证明最优')}}</td>
           </tr>
         </tbody></table></div>
@@ -515,7 +532,7 @@ function issuePath(path: string) { return Object.entries(fieldNames).find(([key]
           <tr><th scope="row">活动加成</th><td v-for="h in comparisons" :key="h.id">{{ h.job.params.mode==='arena'||h.job.params.goal==='challengePt' ? '不适用' : (h.job.params.goal==='items'?'道具 ':'PT ')+h.team.eventBonusPercent+'%' }}</td></tr>
           <tr><th scope="row">歌曲分数</th><td v-for="h in comparisons" :key="h.id">{{ scoreText(h.team) }}{{h.job.params.mode==='trial'?'（单次最高）':'（平均）'}}</td></tr>
           <tr v-if="comparisons.some(h=>ratingText(h.team))"><th scope="row">预计评级</th><td v-for="h in comparisons" :key="h.id">{{ratingText(h.team)||'—'}}</td></tr>
-          <tr><th scope="row">单局收益 · 模型预估</th><td v-for="h in comparisons" :key="h.id">{{ h.job.params.mode==='trial' ? '最高分目标不估算 PT' : h.job.params.mode==='arena' ? '不预测段位加分' : rewardAmount(h.team)+' '+rewardLabel(h.job.params.goal) }}</td></tr>
+          <tr><th scope="row">单局收益 · 模型预估</th><td v-for="h in comparisons" :key="h.id">{{ h.job.params.mode==='trial' ? '最高分目标不估算 PT' : h.job.params.mode==='arena' ? '不预测段位加分' : payoutText(h.team,h.job.params.goal) }}</td></tr>
           <tr><th scope="row">搜索状态</th><td v-for="h in comparisons" :key="h.id">{{ scopeLabel(h.job) }}</td></tr>
         </tbody></table></div>
       </section>

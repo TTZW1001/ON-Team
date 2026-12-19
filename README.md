@@ -2,7 +2,7 @@
   <img src="desktop/src-tauri/icons/icon.png" width="100" alt="ON-Team">
   <h1>ON-Team</h1>
   <p>OurNotes 港澳台服 Windows 本地配队助手</p>
-  <img alt="版本 0.6.2" src="https://img.shields.io/badge/version-v0.6.2-26734D">
+  <img alt="版本 0.6.3" src="https://img.shields.io/badge/version-v0.6.3-26734D">
   <a href="LICENSE"><img alt="AGPL-3.0-only" src="https://img.shields.io/badge/license-AGPL--3.0--only-465366"></a>
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D4">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-25687B">
@@ -12,12 +12,12 @@
 
 ## 下载安装
 
-[下载安装版](https://github.com/TTZW1001/ON-Team/releases/download/v0.6.2/ON-Team-v0.6.2-win64-setup.exe) · [下载便携版](https://github.com/TTZW1001/ON-Team/releases/download/v0.6.2/ON-Team-v0.6.2-win64-portable.zip) · [SHA256 校验文件](https://github.com/TTZW1001/ON-Team/releases/download/v0.6.2/SHA256SUMS.txt) · [版本说明](https://github.com/TTZW1001/ON-Team/releases/tag/v0.6.2)
+[下载安装版](https://github.com/TTZW1001/ON-Team/releases/download/v0.6.3/ON-Team-v0.6.3-win64-setup.exe) · [下载便携版](https://github.com/TTZW1001/ON-Team/releases/download/v0.6.3/ON-Team-v0.6.3-win64-portable.zip) · [SHA256 校验文件](https://github.com/TTZW1001/ON-Team/releases/download/v0.6.3/SHA256SUMS.txt) · [版本说明](https://github.com/TTZW1001/ON-Team/releases/tag/v0.6.3)
 
 推荐 Windows 11 x64 和 WebView2 Runtime。选择下列一种即可。下载后可使用 PowerShell 的 `Get-FileHash` 与 `SHA256SUMS.txt` 核对。
 
-- **安装版** 运行 `ON-Team-v0.6.2-win64-setup.exe`，按中文向导选择目录。退出后可覆盖升级。卸载默认保留 `%LOCALAPPDATA%\io.github.ttzw1001.onteam`。安装位置请避开数据目录和便携版目录。
-- **便携版** 完整解压 `ON-Team-v0.6.2-win64-portable.zip` 到可写目录，保留 `portable.flag`，启动 `ON-Team.exe`。升级时退出程序，将旧版整个 `data` 文件夹复制到新解压的程序旁。
+- **安装版** 运行 `ON-Team-v0.6.3-win64-setup.exe`，按中文向导选择目录。退出后可覆盖升级。卸载默认保留 `%LOCALAPPDATA%\io.github.ttzw1001.onteam`。安装位置请避开数据目录和便携版目录。
+- **便携版** 完整解压 `ON-Team-v0.6.3-win64-portable.zip` 到可写目录，保留 `portable.flag`，启动 `ON-Team.exe`。升级时退出程序，将旧版整个 `data` 文件夹复制到新解压的程序旁。
 
 ## 第一次使用
 
@@ -55,6 +55,8 @@
 ## 配队和限制
 
 添加至少五张成员和五张留影，补齐必要养成，再选择歌曲、难度、演出模式与目标，开始自动配队。支持自由演出、挑战演出、试炼乐曲和激奏舞台。收益与评级均为模型估算。旧资料或未知规则可能缩小可用卡池。不限时也可能因 LUCK 区间重叠或跨名次搜索范围有限而无法证明全局最优。
+
+自由演出和挑战演出会同时显示入选队伍的预计活动 PT 和活动徽章，排序仍按所选目标。选择「挑战 PT 获取最多」时也会显示挑战 PT。只有活动资料能确定徽章奖励时才显示徽章数。
 
 从 v0.6.2 起，助手可识别规则表中间插入或重排的记录，校验新歌评级组和已支持的队长技能目标组合。新增技能暂不支持时，相关卡牌的养成会保留，配队页按演出模式提示排除情况。共享计算规则不兼容或资料校验失败时，继续使用上一次有效资料。
 
