@@ -2,7 +2,7 @@
 import json
 import math
 import re
-from local_app.rule_extensions import accepts, encode
+from local_app.rule_extensions import accepts, encode, leader_reference, skill_shapes
 from pathlib import Path
 
 MODEL_SHA="b66fb115dbd7e363a1a9e73a02a41a9dc26b246a576c2efef65d7002cad9e23a"
@@ -102,8 +102,11 @@ def validate_master(data, baseline, *, allow_isolation=False, isolated=None):
                 expected={tuple(r) for r in original['rows'] if r[0] in keys}
                 compatible=selected==expected
             else:
+                if name == 'MasterLeaderSkillEffect':
+                    table = leader_reference(master, original, REVIEWED_RULES['retiredLeaderRange'])
                 compatible=accepts(table,original,REVIEWED_RULES['tables'].get(name,[]),
                     REVIEWED_RULES['extensions'].get(name),ranges=REVIEWED_RULES['reviewedIdRanges'].get(name),
+                    extra_shapes=skill_shapes(master, name, REVIEWED_RULES['bandConditionShapes']),
                     isolated=isolated.setdefault(name, set()) if isolated is not None else None,
                     isolate_by=CARD_RULE_OWNERS.get(name) if allow_isolation else None)
             if not compatible:

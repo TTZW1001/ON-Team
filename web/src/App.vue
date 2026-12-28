@@ -15,6 +15,7 @@ const state = ref<State>()
 const error = ref('')
 const theme = ref<Theme>('light')
 const preferenceNotice = ref('')
+const selectionNotice = ref('')
 const preferenceError = ref('')
 let remembered: RememberedSelection = {}
 let byMode: Preferences['byMode'] = {}
@@ -239,6 +240,7 @@ function switchMode(change:Event){
   eventFilter.value='all'
   const restored=restoreSelection(catalog.value,remembered,{...defaults,mode,eventId:catalog.value.defaultEventId ?? params.value.eventId})
   params.value=restored.params
+  selectionNotice.value=restored.notices.join(' ')
   eventChosen.value=remembered.eventId===params.value.eventId
   perfectRateInput.value=params.value.perfectRate ?? 100
   missCountInput.value=params.value.missCount ?? 0
@@ -250,7 +252,7 @@ async function closeSelection(){
     return
   }
   commitJudgements()
-  try{await saveMode();preferenceError.value='';selecting.value=false}
+  try{await saveMode();preferenceError.value='';selectionNotice.value='';selecting.value=false}
   catch{preferenceError.value='设置未能保存，请检查本机保存位置后重试。'}
 }
 function songChanged(id: number, filter: string) {
@@ -295,7 +297,7 @@ async function loadCatalog() {
   const currentEvent = next.events.some(e => e.id === autoEvent) ? autoEvent : next.events.find(e => e.supported)?.id ?? autoEvent
   if (initialSelection) {
     const restored=restoreSelection(next,remembered,{...params.value,eventId:currentEvent})
-    params.value=restored.params; preferenceNotice.value=[preferenceNotice.value,...restored.notices].filter(Boolean).join(' ')
+    params.value=restored.params; selectionNotice.value=restored.notices.join(' ')
     perfectRateInput.value=params.value.perfectRate ?? 100
     missCountInput.value=params.value.missCount ?? 0
     eventChosen.value=remembered.eventId===params.value.eventId
@@ -303,7 +305,7 @@ async function loadCatalog() {
   } else if (changed || currentEvent !== params.value.eventId) {
     const restored=restoreSelection(next,rememberSelection(remembered,params.value),{...params.value,eventId:currentEvent})
     params.value=restored.params
-    if(restored.notices.length) preferenceNotice.value=restored.notices.join(' ')
+    selectionNotice.value=restored.notices.join(' ')
   }
   alignMode()
 }
@@ -369,6 +371,7 @@ function issuePath(path: string) { return Object.entries(fieldNames).find(([key]
   <main>
     <header class="app-header"><div><h1>ON-Team</h1><p>用自己的实际养成，比较一局演出的收益。</p></div><div class="header-actions"><button class="text-button" @click="infoOpen=true">更新游戏资料</button><ThemeToggle :theme="theme" :disabled="!state" @toggle="toggleTheme" /></div></header>
     <p v-if="preferenceNotice" class="small" role="status">{{ preferenceNotice }}</p>
+    <p v-if="selectionNotice" class="small" role="status">{{ selectionNotice }}</p>
     <p v-if="preferenceError" class="warning" role="alert">{{ preferenceError }}</p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <p v-if="!catalog || !state" role="status">正在连接本机数据…</p>

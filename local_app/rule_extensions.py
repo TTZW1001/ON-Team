@@ -14,7 +14,65 @@ def preserves(table, original, isolated=()):
         encode(current.get(row[0])) == encode(row) for row in original['rows'] if row[0] not in isolated)
 
 
-def accepts(table, original, approved, fields, *, isolate_by=None, ranges=(), isolated=None):
+def leader_reference(master, original, bounds):
+    # Only the complete, unused legacy block may retire. Reconstruct it for
+    # historical verification only. Never add retired effects to the simulator.
+    table = master['MasterLeaderSkillEffect']
+    lo, hi = bounds
+    retired = [r for r in original['rows'] if lo <= r[0] <= hi]
+    owners = {r[1] for r in retired}
+    cards = master['MasterMemberCard']
+    index = cards['columns'].index('_leaderSkillID')
+    if any(lo <= r[0] <= hi for r in table['rows']):
+        return table
+    if any(r[1] in owners for r in table['rows']) or any(r[index] in owners for r in cards['rows']):
+        raise ValueError('退役队长技能仍被引用')
+    return dict(table, rows=table['rows'] + retired)
+
+
+def skill_shapes(master, name, templates):
+    # Fixed fields only, in projection column order. 4013 is data-only:
+    # no effect template below accepts a group using this condition.
+    if name == 'MasterSkillCondition':
+        for target in range(3, 8):
+            yield [3001, [], False, [target]]
+            for positive in (True, False):
+                yield [4013, [], positive, [target]]
+    elif name == 'MasterSkillCumulativeCondition':
+        for target in range(3, 8):
+            yield [3001, [1], [target], 4]
+    elif name.endswith('SkillEffect'):
+        conditions = {r[0]: r[1:] for r in master['MasterSkillCondition']['rows']}
+        cumulative = master['MasterSkillCumulativeCondition']['rows']
+        groups = defaultdict(list)
+        for _, group, ids in master['MasterSkillConditionSet']['rows']:
+            groups[group].append(ids)
+        for group, sets in groups.items():
+            if len(sets) != 1 or len(sets[0]) != 1:
+                continue
+            condition = conditions.get(sets[0][0])
+            if not condition:
+                continue
+            kind, values, positive, targets = condition
+            if values or type(positive) is not bool:
+                continue
+            band = len(targets) == 1 and targets[0] in range(3, 8)
+            if band and kind in (3001, 5000):
+                key = -kind if kind == 5000 and not positive else kind
+                for template in templates.get(name, {}).get(str(key), []):
+                    yield [group if field is None else field for field in template]
+            if name == 'MasterLeaderSkillEffect' and kind == 3000 and positive:
+                for cid, mode, counts, ids, cap in cumulative:
+                    if counts != [1] or ids != targets:
+                        continue
+                    if (band and mode == 3001 and cap == 4 or
+                            mode == 3000 and cap == 2 and len(ids) == 4 and set(ids) <= set(range(8, 13))):
+                        for level in range(1, 6):
+                            for effect in range(1500, 1504):
+                                yield [level, group, [], effect, cid]
+
+
+def accepts(table, original, approved, fields, *, isolate_by=None, ranges=(), isolated=None, extra_shapes=()):
     columns, rows = table['columns'], table['rows']
     def reviewed(entries):
         return hashlib.sha256(encode(dict(columns=columns, rows=entries))).hexdigest() in approved
@@ -45,6 +103,12 @@ def accepts(table, original, approved, fields, *, isolate_by=None, ranges=(), is
     def shape(row):
         return encode([row[i] for i in fixed])
     shapes = {shape(row) for row in trusted}
+
+    shapes.update(map(encode, extra_shapes))
+    if '_conditionIds' in fields:
+        existing = {r[1] for r in trusted}
+        if any(r[1] in existing or not r[2] for r in extra):
+            return False
 
     def valid(n, minimum=0):
         return type(n) is int and minimum <= n <= 2**31 - 1

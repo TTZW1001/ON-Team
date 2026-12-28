@@ -33,8 +33,9 @@ export function restoreSelection(catalog: Catalog, saved: RememberedSelection, b
   const savedSong=catalog.songs.find(s=>s.id===saved.musicId)
   params.difficulty=saved.difficulty ?? savedSong?.difficulties.find(d=>d.scoreId===saved.scoreId)?.name ?? 'EXPERT'
   if (song && (saved.scoreId===undefined || !song.difficulties.some(d => d.scoreId === params.scoreId) || !!saved.difficulty&&song.difficulties.find(d=>d.scoreId===params.scoreId)?.name!==saved.difficulty) && song.difficulties.length) {
-    params.scoreId = chooseDifficulty(song.difficulties,params.difficulty)!.scoreId
-    if (saved.scoreId !== undefined) notices.push('上次难度已不可用，已选择当前可用难度，请确认。')
+    const chosen = chooseDifficulty(song.difficulties,params.difficulty)!
+    params.scoreId = chosen.scoreId
+    if (saved.scoreId !== undefined && (chosen.name !== params.difficulty || (!saved.difficulty && !savedSong?.difficulties.some(d=>d.scoreId===saved.scoreId) && saved.musicId === song.id))) notices.push('上次难度已不可用，已选择当前可用难度，请确认。')
   }
   if (params.mode === 'arena') {
     params.goal='score';delete params.boost;delete params.challengeConsumption;delete params.challengeMusicId

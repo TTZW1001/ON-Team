@@ -15,6 +15,13 @@ const restored=restoreSelection(catalog,saved,base)
 assert.equal(restored.params.scoreId,saved.scoreId);assert.equal(restored.params.goal,'score');assert.equal(restored.params.boost,boost)
 const stale=restoreSelection(catalog,{...saved,musicId:900000000,scoreId:900000001,boost:900000002},base)
 assert.ok(catalog.songs.some(s=>s.id===stale.params.musicId));assert.ok(stale.notices.length>=2)
+const fallback=catalog.songs[0].difficulties[0]
+const switched=restoreSelection(catalog,{...saved,musicId:900000000,scoreId:900000001,difficulty:fallback.name},base)
+assert.equal(switched.params.scoreId,fallback.scoreId)
+assert.equal(switched.notices.length,1)
+assert.match(switched.notices[0],/歌曲/)
+const unavailable=restoreSelection(catalog,{...saved,difficulty:'UNAVAILABLE'},base)
+assert.ok(unavailable.notices.some(n=>n.includes('难度')))
 const event=catalog.events.find(e=>e.challengeSupported && e.challengeSongs.length)
 assert.ok(event)
 const cp=catalog.challengeOptions.at(-1).count

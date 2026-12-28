@@ -2,6 +2,98 @@
 use super::*;
 use std::collections::{HashMap, HashSet};
 
+// Reconstruct the retired block only while checking historical approvals.
+// The simulator always receives the downloaded rows in their original order.
+fn leader_reference(table: &Value, original: &Value, cards: &Value, bounds: &Value) -> Option<Value> {
+    let range = bounds[0].as_i64()?..=bounds[1].as_i64()?;
+    let retired = |r: &&Value| r[0].as_i64().is_some_and(|id| range.contains(&id));
+    let rows = table["rows"].as_array()?;
+    if rows.iter().any(|r| retired(&r)) {
+        return Some(table.clone());
+    }
+    let block: Vec<_> = original["rows"].as_array()?.iter().filter(retired).collect();
+    let owners: HashSet<_> = block.iter().map(|r| &r[1]).collect();
+    let key = cards["columns"].as_array()?.iter().position(|c| c == "_leaderSkillID")?;
+    if rows.iter().any(|r| owners.contains(&r[1])) || cards["rows"].as_array()?.iter().any(|r| owners.contains(&r[key]))
+    {
+        return None;
+    }
+    let mut reference = table.clone();
+    reference["rows"].as_array_mut()?.extend(block.into_iter().cloned());
+    Some(reference)
+}
+
+fn skill_shapes(name: &str, master: &Value, templates: &Value) -> Option<Vec<Value>> {
+    let mut shapes = Vec::new();
+    if name == "MasterSkillCondition" {
+        for target in 3..=7 {
+            shapes.push(json!([3001, [], false, [target]]));
+            // Data only. No supported effect shape uses a 4013 group.
+            for positive in [true, false] {
+                shapes.push(json!([4013, [], positive, [target]]));
+            }
+        }
+    } else if name == "MasterSkillCumulativeCondition" {
+        for target in 3..=7 {
+            shapes.push(json!([3001, [1], [target], 4]));
+        }
+    } else if name.ends_with("SkillEffect") {
+        let conditions: HashMap<_, _> =
+            master["MasterSkillCondition"]["rows"].as_array()?.iter().map(|r| (&r[0], r)).collect();
+        let mut groups = HashMap::<_, Vec<_>>::new();
+        for row in master["MasterSkillConditionSet"]["rows"].as_array()? {
+            groups.entry(&row[1]).or_default().push(&row[2]);
+        }
+        for (group, sets) in groups {
+            if sets.len() != 1 || sets[0].as_array()?.len() != 1 {
+                continue;
+            }
+            let c = conditions.get(&sets[0][0])?;
+            let kind = c[1].as_i64()?;
+            let positive = c[3].as_bool()?;
+            let ids = c[4].as_array()?;
+            if !c[2].as_array()?.is_empty() {
+                continue;
+            }
+            let band = ids.len() == 1 && matches!(ids[0].as_i64(), Some(3..=7));
+            if band && matches!(kind, 3001 | 5000) {
+                let key = if kind == 5000 && !positive { -kind } else { kind };
+                if let Some(patterns) = templates[name][key.to_string()].as_array() {
+                    for pattern in patterns {
+                        shapes.push(Value::Array(
+                            pattern
+                                .as_array()?
+                                .iter()
+                                .map(|v| if v.is_null() { group.clone() } else { v.clone() })
+                                .collect(),
+                        ));
+                    }
+                }
+            }
+            if name == "MasterLeaderSkillEffect" && kind == 3000 && positive {
+                for r in master["MasterSkillCumulativeCondition"]["rows"].as_array()? {
+                    if r[2] != json!([1]) || r[3] != c[4] {
+                        continue;
+                    }
+                    if (band && r[1] == 3001 && r[4] == 4)
+                        || (r[1] == 3000
+                            && r[4] == 2
+                            && ids.len() == 4
+                            && ids.iter().all(|v| matches!(v.as_i64(), Some(8..=12))))
+                    {
+                        for level in 1..=5 {
+                            for effect in 1500..=1503 {
+                                shapes.push(json!([level, group, [], effect, r[0]]));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Some(shapes)
+}
+
 fn incompatible_rows(
     table: &Value,
     original: &Value,
@@ -9,6 +101,7 @@ fn incompatible_rows(
     ranges: &Value,
     fields: &Value,
     owner: Option<&str>,
+    extra_shapes: Vec<Value>,
 ) -> Option<Vec<usize>> {
     let has_approvals = approved.is_array();
     let approved = |hash: String| approved.as_array().is_some_and(|values| values.iter().any(|v| v == &hash));
@@ -62,7 +155,14 @@ fn incompatible_rows(
         )
         .unwrap()
     };
-    let shapes: HashSet<_> = trusted.iter().copied().map(shape).collect();
+    let mut shapes: HashSet<_> = trusted.iter().copied().map(shape).collect();
+    shapes.extend(extra_shapes.iter().map(|v| serde_json::to_vec(v).unwrap()));
+    if fields.contains_key("_conditionIds") {
+        let existing: HashSet<_> = trusted.iter().map(|r| &r[1]).collect();
+        if extra.iter().any(|&i| existing.contains(&rows[i][1]) || rows[i][2].as_array().is_none_or(Vec::is_empty)) {
+            return None;
+        }
+    }
     let integer = |value: &Value, minimum| value.as_i64().is_some_and(|n| (minimum..=i32::MAX as i64).contains(&n));
     if fields.contains_key("_leaderSkillID") {
         let owners: HashSet<_> = trusted.iter().map(|r| &r[1]).collect();
@@ -155,6 +255,7 @@ fn incompatible_rows(
 }
 
 pub fn validate_master(tables: &Value, old: &Value, policy: &Value) -> Result<HashMap<String, Vec<usize>>, String> {
+    let master = tables;
     let tables = tables.as_object().ok_or("缺少 Master")?;
     let old = old.as_object().ok_or("基线缺少 Master")?;
     if tables.keys().ne(old.keys()) {
@@ -233,13 +334,23 @@ pub fn validate_master(tables: &Value, old: &Value, policy: &Value) -> Result<Ha
                 let owner = card_effects.get(name).and_then(|rule| rule["key"].as_str()).or_else(|| {
                     card_effects.values().any(|rule| rule["definition"].as_str() == Some(name)).then_some("_id")
                 });
+                let reference;
+                let checked = if name == "MasterLeaderSkillEffect" {
+                    reference =
+                        leader_reference(table, original, &master["MasterMemberCard"], &policy["retiredLeaderRange"])
+                            .ok_or("退役队长技能仍被引用")?;
+                    &reference
+                } else {
+                    table
+                };
                 incompatible_rows(
-                    table,
+                    checked,
                     original,
                     &policy["tables"][name],
                     &policy["reviewedIdRanges"][name],
                     &policy["extensions"][name],
                     owner,
+                    skill_shapes(name, master, &policy["bandConditionShapes"]).ok_or("技能条件无效")?,
                 )
             }
             .ok_or_else(|| format!("出现未审核规则表变更：{name}"))?;

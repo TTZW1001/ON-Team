@@ -16,7 +16,7 @@ import psutil
 from local_app.data import Catalog, DATA_SHA, MODEL_SHA
 from local_app.timeline import RemoteClock
 from local_app.compatibility import OPTIONAL_EMPTY_TABLES, REVIEWED_RULES
-from local_app.rule_extensions import preserves
+from local_app.rule_extensions import preserves, leader_reference
 
 BUILD="https://storage.bdon.moe/moenotes/music-data/build.json"
 IDENTITY="https://haneoka.org/api/v1/servers/intl/release?projection=identity"
@@ -176,7 +176,10 @@ class Updater:
             # Isolated card-only rules may disappear in a corrected publication.
             for name in REVIEWED_RULES['extensions']:
                 isolated=active.isolated_rules.get(name, ())
-                if not preserves(candidate.data['master'][name], active.data['master'][name], isolated):
+                incoming=candidate.data['master'][name]
+                if name == 'MasterLeaderSkillEffect':
+                    incoming=leader_reference(candidate.data['master'],active.data['master'][name],REVIEWED_RULES['retiredLeaderRange'])
+                if not preserves(incoming, active.data['master'][name], isolated):
                     raise ValueError('规则表变化，已有记录被修改或删除：'+name)
         key=sha((manifest['dataSha256']+manifest['metadataSha256']).encode());destination=self.store.root/key
         if not destination.exists():stage.rename(destination)

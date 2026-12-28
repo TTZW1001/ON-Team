@@ -37,6 +37,46 @@ def extension(baseline):
     return dict(baseline, master=master)
 
 
+def test_legacy_leaders_retire_together_only_when_unreferenced(baseline):
+    data = extension(baseline)
+    master = data['master']
+    table = master['MasterLeaderSkillEffect']
+    removed = [r for r in table['rows'] if 90001 <= r[0] <= 90830]
+    table['rows'] = [r for r in table['rows'] if r not in removed]
+    validate_master(data, baseline)
+    table['rows'].append(removed[0])
+    with pytest.raises(ValueError):
+        validate_master(data, baseline, allow_isolation=True)
+    table['rows'].pop()
+    cards = master['MasterMemberCard']
+    cards['rows'][0][cards['columns'].index('_leaderSkillID')] = removed[0][1]
+    with pytest.raises(ValueError):
+        validate_master(data, baseline, allow_isolation=True)
+
+
+def test_band_conditions_and_unsupported_snap(baseline):
+    data = extension(baseline)
+    master = data['master']
+    conditions = master['MasterSkillCondition']['rows']
+    conditions.extend([[810001, 3001, [], False, [4]], [810002, 4013, [], True, [4]]])
+    sets = master['MasterSkillConditionSet']['rows']
+    sets.extend([[810001, 810001, [810001]], [810002, 810002, [810002]]])
+    master['MasterSkillCumulativeCondition']['rows'].append([810001, 3001, [1], [4], 4])
+    master['MasterLiveSkillEffect']['rows'].append([810001, 810001, 1, 810001, 0, [], 2000, 5.0, 6500, 0, 0, 0, 0, 0])
+    master['MasterSupportSkillEffect']['rows'].append(
+        [810002, 810002, 1, 53, 1, 810002, 0, [], 15000, 0.0, 1750, 0, 0, 0, 0, 0])
+    isolated = {}
+    validate_master(data, baseline, allow_isolation=True, isolated=isolated)
+    assert {k: v for k, v in isolated.items() if v} == {'MasterSupportSkillEffect': {810002}}
+    sets[-1][1] = sets[0][1]
+    with pytest.raises(ValueError):
+        validate_master(data, baseline, allow_isolation=True)
+    sets[-1][1] = 810002
+    conditions[-2][-1] = [999999]
+    with pytest.raises(ValueError):
+        validate_master(data, baseline, allow_isolation=True)
+
+
 def test_insert_reorder_append_and_old_row_integrity(baseline):
     data = extension(baseline)
     validate_master(data, baseline)
