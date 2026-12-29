@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { api, authorize } from './api'
 import SongPicker from './SongPicker.vue'
+import SongExceptions from './SongExceptions.vue'
 import Thumbnail from './Thumbnail.vue'
 import LibraryManager from './LibraryManager.vue'
 import ModalDialog from './ModalDialog.vue'
@@ -73,9 +74,43 @@ const league = computed(() => catalog.value?.arena?.leagues.find(l=>l.id===param
 const stageHelp = ref(false)
 const availableSongs = computed(() => trial.value ? (catalog.value?.songs ?? []).filter(s=>event.value?.trialSongs?.some(r=>r.musicId===s.id)) : arena.value ? (catalog.value?.songs ?? []).filter(s=>league.value?.songIds.includes(s.id)).map(s=>({...s,difficulties:s.difficulties.filter(d=>league.value?.scoreIds.includes(d.scoreId))})) : challenge.value ? catalog.value?.songs.filter(s => event.value?.challengeSongs.some(c => c.musicId === s.id)) ?? [] : catalog.value?.songs ?? [])
 const comparisonBands = computed(() => catalog.value?.bands.filter(b=>availableSongs.value.some(s=>s.bandIds.includes(b.id))) ?? [])
-const comparisonSongs = computed(() => arena.value || challenge.value || trial.value ? availableSongs.value : availableSongs.value.filter(s=>s.bandIds.includes(params.value.songBandId ?? -1)))
+const freeComparison = computed(() => compareAll.value && params.value.mode==='free')
+const comparisonSongs = computed(() => {
+  const band=params.value.songBandId
+  return !freeComparison.value || band==='all' ? availableSongs.value : availableSongs.value.filter(s=>s.bandIds.includes(band ?? -1))
+})
 const comparisonDifficulties = computed(() => [...new Set(comparisonSongs.value.flatMap(s=>s.difficulties.map(d=>d.name)))])
-const batchCount = computed(() => comparisonSongs.value.filter(s=>s.difficulties.some(d=>d.name===params.value.difficulty)).length)
+const levels = computed(() => [...new Set((catalog.value?.songs ?? []).flatMap(s=>s.difficulties.map(d=>d.level))
+  .concat(params.value.minLevel || 0,params.value.maxLevel || 0))].filter(n=>n>0).sort((a,b)=>a-b))
+const comparisonCharts = computed(() => {
+  const {difficulty,minLevel,maxLevel,scoreOverrides}=params.value
+  return comparisonSongs.value.flatMap(song=>{
+    const chart=song.difficulties.find(d=>d.name===difficulty)
+    if(!chart)return []
+    const action=freeComparison.value ? scoreOverrides?.[chart.scoreId] : undefined
+    const inRange=(!minLevel || chart.level>=minLevel) && (!maxLevel || chart.level<=maxLevel)
+    const selected=!freeComparison.value || (action ? action==='include' : inRange)
+    return [{song,chart,action,selected}]
+  })
+})
+const batchCount = computed(() => comparisonCharts.value.filter(row=>row.selected).length)
+function setException(id:number,action:string){
+  const next={...params.value.scoreOverrides}
+  if(action==='include'||action==='exclude')next[id]=action
+  else delete next[id]
+  params.value.scoreOverrides=next
+}
+function rangeLabel({minLevel:lo,maxLevel:hi}:Params){
+  if(lo && hi)return lo===hi ? 'Lv.'+lo : 'Lv.'+lo+'–'+hi
+  return lo?'Lv.'+lo+' 及以上':hi?'Lv.'+hi+' 及以下':''
+}
+function adjustRange(changed:'minLevel'|'maxLevel'){
+  const p=params.value
+  if(p.minLevel && p.maxLevel && p.minLevel>p.maxLevel){
+    if(changed==='minLevel')p.maxLevel=p.minLevel
+    else p.minLevel=p.maxLevel
+  }
+}
 const extendedTime = computed(() => !arena.value || compareAll.value || params.value.arenaAutoCompare)
 const budgetOptions = [{value:0,label:'不限时 · 可随时取消'},{value:3000,label:'3 秒 · 快速查看'},{value:10000,label:'10 秒'},
   {value:30000,label:'30 秒'},{value:60000,label:'1 分钟'},{value:180000,label:'3 分钟'},{value:300000,label:'5 分钟'},{value:600000,label:'10 分钟'}]
@@ -127,7 +162,9 @@ function alignMode() {
     delete params.value.arenaLeagueId;delete params.value.arenaRegulationId;delete params.value.arenaRank;delete params.value.arenaSkillPreference;delete params.value.arenaAutoCompare;delete params.value.arenaUnlimited
     delete params.value.challengeMusicId; delete params.value.challengeConsumption
     if (!catalog.value?.boosts.some(o => o.count === params.value.boost)) params.value.boost = catalog.value?.boosts.find(o => o.count === remembered.boost)?.count ?? catalog.value?.boosts[0]?.count
-    if (!comparisonBands.value.some(b=>b.id===params.value.songBandId)) {
+    params.value.minLevel ??= 0
+    params.value.maxLevel ??= 0
+    if (params.value.songBandId!=='all' && !comparisonBands.value.some(b=>b.id===params.value.songBandId)) {
       params.value.songBandId = (comparisonBands.value.find(b=>song.value?.bandIds.includes(b.id)) ?? comparisonBands.value[0])?.id
     }
   }
@@ -268,8 +305,9 @@ function label(p: Params) {
   const e = catalog.value?.events.find(e => e.id === p.eventId)
   const selection=p.compareSongs ? `比较歌曲 · ${p.difficulty}` : `${s?.name} ${d?.name}`
   if(p.mode==='arena')return `激奏舞台 · ${stageLabel(p)} · ${selection}`
-  const band=p.mode==='free'&&p.compareSongs?catalog.value?.bands.find(b=>b.id===p.songBandId)?.name:null
-  return [p.mode==='trial'?'试炼乐曲':p.mode==='challenge'?'挑战演出':'自由演出',band,selection,e?.name,p.mode==='challenge'?`消耗 ${p.challengeConsumption} 挑战 PT`:`Boost ${p.boost ?? 0}`,`Perfect ${p.perfectRate ?? 100}%`,p.missCount?`Miss ${p.missCount}`:'',targets[p.goal]].filter(Boolean).join(' · ')
+  const exceptions=Object.keys(p.scoreOverrides ?? {}).length
+  const band=p.mode==='free'&&p.compareSongs?(p.songBandId==='all'?'全部乐队':catalog.value?.bands.find(b=>b.id===p.songBandId)?.name):null
+  return [p.mode==='trial'?'试炼乐曲':p.mode==='challenge'?'挑战演出':'自由演出',band,selection,band && rangeLabel(p),band && exceptions ? '例外 '+exceptions+' 首' : '',e?.name,p.mode==='challenge'?`消耗 ${p.challengeConsumption} 挑战 PT`:`Boost ${p.boost ?? 0}`,`Perfect ${p.perfectRate ?? 100}%`,p.missCount?`Miss ${p.missCount}`:'',targets[p.goal]].filter(Boolean).join(' · ')
 }
 function rankText(min: number, max: number) {
   const ranks = ['—','E','D','C','B','A','S','SS']
@@ -354,7 +392,12 @@ async function start() {
   if (!arena.value && (perfectRateInvalid.value || missCountInvalid.value)) return
   submitting.value = true; cancelling.value = false; error.value = ''
   const request={...params.value}
-  if(!compareAll.value||request.mode!=='free')delete request.songBandId
+  if(!freeComparison.value){
+    delete request.songBandId
+    delete request.minLevel
+    delete request.maxLevel
+    delete request.scoreOverrides
+  }
   if (arena.value) { delete request.perfectRate; delete request.missCount }
   try { await api<Job>('jobs', request); await refresh() } catch (e) { error.value = (e as Error).message } finally { submitting.value = false }
 }
@@ -388,7 +431,7 @@ function issuePath(path: string) { return Object.entries(fieldNames).find(([key]
         </article>
         <article>
           <div class="step-line"><span>02</span><h2>歌曲与活动</h2></div>
-          <p>{{compareAll?`比较 ${batchCount} 首 · ${params.difficulty}`:`${song?.name} · ${difficulty?.name} Lv.${difficulty?.level}`}}</p>
+          <p>{{compareAll?`比较 ${batchCount} 首 · ${params.difficulty}${freeComparison && rangeLabel(params) ? " · "+rangeLabel(params) : ""}`:`${song?.name} · ${difficulty?.name} Lv.${difficulty?.level}`}}</p>
           <p class="status-text">{{ modeIssue || (arena ? `激奏舞台 · ${stageLabel(params)}` : `${trial?'试炼乐曲':challenge?'挑战演出':'自由演出'} · ${event?.name} · ${targets[params.goal]}`) }}</p>
           <p v-if="!arena" class="small">预计 Perfect {{ params.perfectRate ?? 100 }}%<span v-if="params.missCount"> · Miss {{ params.missCount }}</span></p>
           <button :disabled="locked" @click="selecting = true" aria-haspopup="dialog">选择歌曲和活动</button>
@@ -429,10 +472,16 @@ function issuePath(path: string) { return Object.entries(fieldNames).find(([key]
         <p v-if="modeIssue" class="warning" role="alert">{{ modeIssue }}。{{ arena ? '请检查资料更新，并确认游戏内当前的舞台条件。' : '请检查资料更新或选择其他已公布活动。' }}</p>
         <p v-if="trial && event?.trialUnavailable || challenge && event?.challengeUnavailable" class="warning">本活动有 {{trial ? event?.trialUnavailable : event?.challengeUnavailable}} 首歌曲暂不可计算。</p>
         <label class="check"><input type="checkbox" v-model="params.compareSongs" @change="comparisonChanged" :disabled="locked">{{trial?'逐曲搜索试炼队伍':challenge?'比较全部挑战歌曲，帮我选歌和队伍':'比较多首歌曲，帮我选歌和队伍'}}</label>
-        <label v-if="compareAll && !arena && !challenge && !trial">歌曲乐队<select v-model="params.songBandId" :disabled="locked"><option v-for="band in comparisonBands" :key="band.id" :value="band.id">{{band.name}}</option></select></label>
+        <div v-if="freeComparison" class="form-grid">
+          <label>歌曲乐队<select v-model="params.songBandId" :disabled="locked"><option value="all">全部乐队</option><option v-for="band in comparisonBands" :key="band.id" :value="band.id">{{band.name}}</option></select></label>
+          <label>最低等级<select v-model="params.minLevel" :disabled="locked" @change="adjustRange('minLevel')"><option :value="0">不限</option><option v-for="lv in levels" :key="lv" :value="lv">Lv.{{lv}}</option></select></label>
+          <label>最高等级<select v-model="params.maxLevel" :disabled="locked" @change="adjustRange('maxLevel')"><option :value="0">不限</option><option v-for="lv in levels" :key="lv" :value="lv">Lv.{{lv}}</option></select></label>
+        </div>
+        <SongExceptions v-if="freeComparison" :rows="comparisonCharts" :difficulty="params.difficulty" :disabled="!!locked" @change="setException" />
         <template v-if="!compareAll"><div class="song-cover"><Thumbnail :src="song?.thumbnail" :alt="`${song?.name ?? '歌曲'}封面`" :generation="state.imageGeneration" /><p>{{ song?.name }} · {{ song?.bandName }}</p></div>
         <SongPicker :songs="availableSongs" :bands="catalog.bands" :music-id="params.musicId" :disabled="!!locked || !!modeIssue" @choose="songChanged" /></template>
-        <p v-if="compareAll" class="small">所选难度有 {{batchCount}} 首可比较。歌曲越多耗时越长，限时内会优先给出当前候选。{{arena && params.arenaAutoCompare ? '先按同一名次筛歌，再对领先歌曲复核全部名次。' : !arena && !challenge && !trial ? '乐队只用于筛歌，配队使用本次可计算卡池。' : ''}}</p>
+        <p v-if="freeComparison && !batchCount" class="warning">没有符合条件的谱面，请调整等级范围、难度、乐队或歌曲例外。</p>
+        <p v-else-if="compareAll" class="small">所选难度有 {{batchCount}} 首可比较。歌曲越多耗时越长，限时内会优先给出当前候选。{{arena && params.arenaAutoCompare ? '先按同一名次筛歌，再对领先歌曲复核全部名次。' : !arena && !challenge && !trial ? '乐队只用于筛歌，配队使用本次可计算卡池。' : ''}}</p>
         <div class="form-grid">
           <label v-if="compareAll">比较难度<select v-model="params.difficulty" :disabled="locked"><option v-for="d in comparisonDifficulties" :key="d" :value="d">{{d}}</option></select></label>
           <label v-else>难度<select v-model="params.scoreId" :disabled="locked" @change="difficultyChanged"><option v-for="d in (arena ? availableSongs.find(s=>s.id===params.musicId)?.difficulties : song?.difficulties)" :key="d.scoreId" :value="d.scoreId">{{ d.name }} · Lv.{{ d.level }}</option></select></label>

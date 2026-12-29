@@ -2,7 +2,7 @@
   <img src="desktop/src-tauri/icons/icon.png" width="100" alt="ON-Team">
   <h1>ON-Team</h1>
   <p>OurNotes 港澳台服 Windows 本地配队助手</p>
-  <img alt="版本 0.6.6" src="https://img.shields.io/badge/version-v0.6.6-26734D">
+  <img alt="版本 0.6.7" src="https://img.shields.io/badge/version-v0.6.7-26734D">
   <a href="LICENSE"><img alt="AGPL-3.0-only" src="https://img.shields.io/badge/license-AGPL--3.0--only-465366"></a>
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D4">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-25687B">
@@ -12,12 +12,12 @@
 
 ## 下载安装
 
-[下载安装版](https://github.com/TTZW1001/ON-Team/releases/download/v0.6.6/ON-Team-v0.6.6-win64-setup.exe) · [下载便携版](https://github.com/TTZW1001/ON-Team/releases/download/v0.6.6/ON-Team-v0.6.6-win64-portable.zip) · [SHA256 校验文件](https://github.com/TTZW1001/ON-Team/releases/download/v0.6.6/SHA256SUMS.txt) · [版本说明](https://github.com/TTZW1001/ON-Team/releases/tag/v0.6.6)
+[下载安装版](https://github.com/TTZW1001/ON-Team/releases/download/v0.6.7/ON-Team-v0.6.7-win64-setup.exe) · [下载便携版](https://github.com/TTZW1001/ON-Team/releases/download/v0.6.7/ON-Team-v0.6.7-win64-portable.zip) · [SHA256 校验文件](https://github.com/TTZW1001/ON-Team/releases/download/v0.6.7/SHA256SUMS.txt) · [版本说明](https://github.com/TTZW1001/ON-Team/releases/tag/v0.6.7)
 
 推荐 Windows 11 x64 和 WebView2 Runtime。选择下列一种即可。下载后可使用 PowerShell 的 `Get-FileHash` 与 `SHA256SUMS.txt` 核对。
 
-- **安装版** 运行 `ON-Team-v0.6.6-win64-setup.exe`，按中文向导选择目录。退出后可覆盖升级。卸载默认保留 `%LOCALAPPDATA%\io.github.ttzw1001.onteam`。安装位置请避开数据目录和便携版目录。
-- **便携版** 完整解压 `ON-Team-v0.6.6-win64-portable.zip` 到可写目录，保留 `portable.flag`，启动 `ON-Team.exe`。升级时退出程序，将旧版整个 `data` 文件夹复制到新解压的程序旁。
+- **安装版** 运行 `ON-Team-v0.6.7-win64-setup.exe`，按中文向导选择目录。退出后可覆盖升级。卸载默认保留 `%LOCALAPPDATA%\io.github.ttzw1001.onteam`。安装位置请避开数据目录和便携版目录。
+- **便携版** 完整解压 `ON-Team-v0.6.7-win64-portable.zip` 到可写目录，保留 `portable.flag`，启动 `ON-Team.exe`。升级时退出程序，将旧版整个 `data` 文件夹复制到新解压的程序旁。
 
 ## 第一次使用
 
@@ -53,6 +53,8 @@
 配置保存在 `%LOCALAPPDATA%\ON-Team-Components`，同一 Windows 用户的两个版本共享。组件校验不会登录。密码可选用 Windows 凭据管理器保存，随数据路径隔离，迁移后需重新登录。卸载前可在登录页忘记凭据。
 
 ## 配队和限制
+
+自由演出勾选「比较多首歌曲」后，可选择「全部乐队」或单个乐队。等级按所选难度筛选，包含上下限。例如，比较难度选 EXPERT，最低等级选「不限」，最高等级选 Lv.26，即可比较所有 26 级及以下的 EXPERT 谱面。展开「歌曲例外」，可搜索并排除某首 25 级的歌，也能保留某首 27 级的歌。例外按难度保存，仍受乐队筛选限制。选回「按等级」即可取消。曲目较多时可先用限时模式查看候选。
 
 添加至少五张成员和五张留影，补齐必要养成，再选择歌曲、难度、演出模式与目标，开始自动配队。支持自由演出、挑战演出、试炼乐曲和激奏舞台。收益与评级均为模型估算。旧资料或未知规则可能缩小可用卡池。不限时也可能因 LUCK 区间重叠或跨名次搜索范围有限而无法证明全局最优。
 

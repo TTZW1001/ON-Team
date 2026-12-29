@@ -1,5 +1,5 @@
 import type { Catalog, Params } from './types'
-const selectionKeys = ['musicId','scoreId','mode','goal','boost','challengeConsumption','budgetMs','arenaLeagueId','arenaRank','difficulty','compareSongs','songBandId','resultLimit','arenaSkillPreference','arenaAutoCompare','arenaUnlimited','perfectRate','missCount'] as const
+const selectionKeys = ['musicId','scoreId','mode','goal','boost','challengeConsumption','budgetMs','arenaLeagueId','arenaRank','difficulty','compareSongs','songBandId','minLevel','maxLevel','scoreOverrides','resultLimit','arenaSkillPreference','arenaAutoCompare','arenaUnlimited','perfectRate','missCount'] as const
 export type RememberedSelection = Partial<Pick<Params, typeof selectionKeys[number] | 'eventId'>>
 
 export function chooseDifficulty(choices: {scoreId:number;name:string}[], name='EXPERT') {

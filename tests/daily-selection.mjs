@@ -18,6 +18,10 @@ for(const name of ['HARD','EXPERT']){
  const next=c.songs.find(s=>s.id!==song.id&&s.difficulties.some(d=>d.name===name))
  assert.equal(chooseDifficulty(next.difficulties,name).name,name)
 }
+const filters={...base,songBandId:'all',compareSongs:true,minLevel:22,maxLevel:26,
+  scoreOverrides:{10000103:'exclude',10000203:'include'}}
+const reloaded=restoreSelection(c,JSON.parse(JSON.stringify(rememberSelection({},filters))),base).params
+for(const key of ['songBandId','minLevel','maxLevel','scoreOverrides'])assert.deepEqual(reloaded[key],filters[key])
 const event=c.events.find(e=>e.challengeSupported)
 const saved=rememberSelection({}, {...base,mode:'challenge',compareSongs:true,difficulty:'EXPERT',challengeConsumption:c.challengeOptions.at(-1).count})
 const restored=restoreSelection(c,saved,{...base,eventId:event.id})

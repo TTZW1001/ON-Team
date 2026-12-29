@@ -4,6 +4,7 @@ import threading
 import time
 
 from adapters.otonote import InputError
+from local_app.preferences import valid_score_overrides
 from local_app.arena import view as arena_view
 from local_app.arena_comparison import bounds, finish, fraction
 
@@ -17,12 +18,19 @@ def normalize(catalog, value, clock):
     if difficulty not in ('EASY', 'NORMAL', 'HARD', 'EXPERT'):
         raise InputError('请选择要统一比较的难度')
     band_id = value.get('songBandId')
-    if 'songBandId' in value and mode != 'free':
+    if mode != 'free' and any(k in value for k in ('songBandId', 'minLevel', 'maxLevel', 'scoreOverrides')):
         raise InputError('当前演出已限定可比较曲目')
-    if mode == 'free' and (type(band_id) is not int or band_id not in {b['id'] for b in catalog.bands}):
+    if mode == 'free' and band_id != 'all' and (type(band_id) is not int or band_id not in {b['id'] for b in catalog.bands}):
         raise InputError('请先选择要比较歌曲的乐队')
+    low, high = value.get('minLevel', 0), value.get('maxLevel', 0)
+    if any(type(n) is not int or not 0 <= n < 2**53 for n in (low, high)) or (high and low > high):
+        raise InputError('请选择有效的谱面等级范围')
+    overrides = value.get('scoreOverrides', {})
+    if not valid_score_overrides(overrides):
+        raise InputError('歌曲例外设置无效')
+    applied = {}
     common = {key: item for key, item in value.items()
-              if key not in ('musicId', 'scoreId', 'compareSongs', 'difficulty', 'songBandId')}
+              if key not in ('musicId', 'scoreId', 'compareSongs', 'difficulty', 'songBandId', 'minLevel', 'maxLevel', 'scoreOverrides')}
     charts = screen_rank = None
     songs = {s['id']: s for s in catalog.songs}
     if mode == 'trial':
@@ -53,7 +61,7 @@ def normalize(catalog, value, clock):
                 raise InputError('时间预算超出当前模式允许范围')
             common['budgetMs'] = min(budget or 30000, 30000)
     else:
-        pool = {s['id']: {} for s in songs.values() if band_id in s['bandIds']}
+        pool = {s['id']: {} for s in songs.values() if band_id == 'all' or band_id in s['bandIds']}
 
     candidates = []
     omitted = []
@@ -64,13 +72,27 @@ def normalize(catalog, value, clock):
         if chart is None:
             omitted.append({'musicId': music_id, 'reason': '所选难度没有已验证谱面'})
             continue
+        key = str(chart['scoreId'])
+        action = overrides.get(key)
+        if action:
+            applied[key] = action
+        if action == 'exclude':
+            continue
+        if action != 'include' and ((low and chart['level'] < low) or (high and chart['level'] > high)):
+            continue
         candidates.append(catalog.normalize({**common, **conditions, 'musicId': music_id, 'scoreId': chart['scoreId']}, clock))
     if not candidates:
-        raise InputError('没有可比较的所选难度谱面，请换难度或乐队')
+        raise InputError('没有可比较的所选难度谱面，请调整难度、等级范围、乐队或歌曲例外')
     result = {**candidates[0], 'budgetMs': value['budgetMs'], 'compareSongs': True, 'difficulty': difficulty,
               'candidateSongs': candidates, 'omittedSongs': omitted}
     if band_id is not None:
         result['songBandId'] = band_id
+        if applied:
+            result['scoreOverrides'] = applied
+        if low:
+            result['minLevel'] = low
+        if high:
+            result['maxLevel'] = high
     if screen_rank is not None:
         result['screenRank'] = screen_rank
     return result

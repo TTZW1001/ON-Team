@@ -9,13 +9,22 @@ from adapters.otonote import InputError,_pairs
 
 FORMAT='ournotes-team-up.preferences/1'
 MODES=('free','challenge','trial','arena')
-FIELDS={'eventId','musicId','scoreId','mode','goal','boost','challengeConsumption','budgetMs','arenaLeagueId','arenaRank','difficulty','compareSongs','songBandId','resultLimit','arenaSkillPreference','arenaAutoCompare','arenaUnlimited','perfectRate','missCount'}
+FIELDS={'eventId','musicId','scoreId','mode','goal','boost','challengeConsumption','budgetMs','arenaLeagueId','arenaRank','difficulty','compareSongs','songBandId','minLevel','maxLevel','scoreOverrides','resultLimit','arenaSkillPreference','arenaAutoCompare','arenaUnlimited','perfectRate','missCount'}
+
+
+def valid_score_overrides(value):
+    return (isinstance(value, dict) and len(value) <= 1000
+            and all(isinstance(key, str) and 1 <= len(key) <= 16 and key.isascii()
+                    and key.isdecimal() and not key.startswith('0') and action in ('include', 'exclude')
+                    for key, action in value.items()))
 
 
 def selection(value):
     if not isinstance(value,dict) or set(value)-FIELDS:raise InputError('设置内容无效')
     for key,item in value.items():
         if key=='mode':valid=item in MODES
+        elif key=='scoreOverrides':valid=valid_score_overrides(item)
+        elif key=='songBandId' and item=='all':valid=True
         elif key=='goal':valid=item in ('pt','score','power','items','challengePt')
         elif key=='budgetMs':valid=type(item)is int and item in (0,3000,10000,30000,60000,180000,300000,600000)
         elif key=='resultLimit':valid=type(item)is int and item in (3,10)
@@ -35,7 +44,7 @@ class Preferences:
             default={'format':FORMAT,'theme':'light','selection':{},'byMode':{},'notice':None}
             if not self.path.exists():return default
             try:
-                if self.path.is_symlink() or getattr(self.path.lstat(),'st_file_attributes',0)&0x400 or self.path.stat().st_size>8192:raise ValueError()
+                if self.path.is_symlink() or getattr(self.path.lstat(),'st_file_attributes',0)&0x400 or self.path.stat().st_size>128*1024:raise ValueError()
                 value=json.loads(self.path.read_bytes(),object_pairs_hook=_pairs)
                 if not isinstance(value,dict) or set(value)-{'byMode'}!={'format','theme','selection'} or value['format']!=FORMAT or value['theme'] not in ('light','dark'):raise ValueError()
                 active=selection(value['selection'])

@@ -493,7 +493,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Content-Type","").split(";",1)[0]!="application/json":self.send_json({"error":"需要 JSON 输入"},415);return
         try:
             length=int(self.headers.get("Content-Length","0"))
-            if not 0<length<=(8192 if self.path=='/api/preferences' else 20*1024*1024):raise InputError("请求体超出限制")
+            if not 0<length<=(64*1024 if self.path=='/api/preferences' else 20*1024*1024):raise InputError("请求体超出限制")
             self.connection.settimeout(10)
             value=json.loads(self.rfile.read(length))
             if self.path=='/api/preferences':result=self.server.app.preferences.save(value)

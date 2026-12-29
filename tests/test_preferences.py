@@ -19,6 +19,16 @@ class PreferenceTests(unittest.TestCase):
         self.store.save({'selection':selected});self.store.save({'theme':'dark'})
         restored=Preferences(self.path).read()
         self.assertEqual(restored['theme'],'dark');self.assertEqual(restored['selection'],selected)
+    def test_free_comparison_overrides_survive_mode_switch(self):
+        free=dict(mode='free',compareSongs=True,songBandId='all',minLevel=0,maxLevel=26,
+                  scoreOverrides={str(10000000+i):'exclude' for i in range(450)})
+        self.store.save({'selection':free})
+        self.assertEqual(Preferences(self.path).read()['selection'],free)
+        self.store.save({'selection':dict(mode='trial',compareSongs=True)})
+        self.assertEqual(Preferences(self.path).read()['byMode']['free'],free)
+        with self.assertRaises(InputError):
+            self.store.save({'selection':dict(free,scoreOverrides={'1':'unknown'})})
+
     def test_legacy_selection_survives_switch_and_restart(self):
         free=dict(mode='free',perfectRate=90,missCount=2,compareSongs=False,goal='items')
         trial=dict(mode='trial',perfectRate=100,compareSongs=True,budgetMs=3000)
