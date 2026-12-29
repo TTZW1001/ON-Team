@@ -54,7 +54,7 @@ def test_legacy_leaders_retire_together_only_when_unreferenced(baseline):
         validate_master(data, baseline, allow_isolation=True)
 
 
-def test_band_conditions_and_unsupported_snap(baseline):
+def test_band_conditions_and_unknown_effect(baseline):
     data = extension(baseline)
     master = data['master']
     conditions = master['MasterSkillCondition']['rows']
@@ -66,6 +66,9 @@ def test_band_conditions_and_unsupported_snap(baseline):
     master['MasterSupportSkillEffect']['rows'].append(
         [810002, 810002, 1, 53, 1, 810002, 0, [], 15000, 0.0, 1750, 0, 0, 0, 0, 0])
     isolated = {}
+    validate_master(data, baseline, allow_isolation=True, isolated=isolated)
+    assert not any(isolated.values())
+    master['MasterSupportSkillEffect']['rows'][-1][8] = 999999
     validate_master(data, baseline, allow_isolation=True, isolated=isolated)
     assert {k: v for k, v in isolated.items() if v} == {'MasterSupportSkillEffect': {810002}}
     sets[-1][1] = sets[0][1]
@@ -144,5 +147,49 @@ def test_native_scope_and_rejection(tmp_path, baseline):
         data['master']['MasterLiveScoreRank']['rows'].pop(0)
         with pytest.raises(RuntimeError):
             validate()
+    finally:
+        app.close()
+
+
+@pytest.mark.skipif(not (ROOT/'target/release/ON-Team.exe').exists(), reason='requires the desktop worker')
+def test_native_song_band_condition_changes_with_credit(tmp_path, baseline):
+    data = copy.deepcopy(baseline)
+    master = data['master']
+    master['MasterSupportSkill']['rows'].append([810001])
+    card = next(r for r in master['MasterSupportCard']['rows'] if r[0] == 1)
+    card[master['MasterSupportCard']['columns'].index('_supportSkillId01')] = 810001
+    for i, positive in enumerate((False, True)):
+        group = 810001 + i
+        master['MasterSkillCondition']['rows'].append([group, 4013, [], positive, [3]])
+        master['MasterSkillConditionSet']['rows'].append([group, group, [group]])
+        for level in range(1, 6):
+            master['MasterSupportSkillEffect']['rows'].append(
+                [810000 + i * 5 + level, 810001, level, 53, 1, group, 0, [], 15000, 0.0,
+                 3500 if positive else 1750, 0, 0, 0, 0, 0])
+    validate_master(data, baseline)
+    raw = json.dumps(data, separators=(',', ':')).encode()
+    path = tmp_path/'candidate.json'
+    path.write_bytes(raw)
+    digest = hashlib.sha256(raw).hexdigest()
+    app = Application(tmp_path, worker_session=True)
+    try:
+        report = copy.deepcopy(app.report)
+        report['snapshot']['datasetId'] = digest
+        request = app.catalog.normalize(dict(mode='free', goal='score', eventId=3, musicId=100001,
+                                             scoreId=10000103, budgetMs=3000, boost=0))
+        request.update(operation='fixed', members=[1, 2, 3, 4, 5], snaps=[None, None, 1, None, None])
+
+        def score(band):
+            metadata = json.dumps({'songs': {'100001': dict(musicId=100001, bandId=band, bandIds=[band])}}).encode()
+            (tmp_path/'metadata.json').write_bytes(metadata)
+            (tmp_path/'bundle.json').write_text(json.dumps(dict(
+                dataSha256=digest, metadataSha256=hashlib.sha256(metadata).hexdigest())))
+            messages = []
+            app.execute(report, request, messages.append, catalog=SimpleNamespace(path=path))
+            return next(m for m in messages if m['type'] == 'result')['teams'][0]['meanScore']
+
+        boosted = score(1)
+        assert boosted > score(2)
+        assert score(1) == boosted
     finally:
         app.close()

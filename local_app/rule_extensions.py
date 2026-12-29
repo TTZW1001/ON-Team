@@ -31,8 +31,7 @@ def leader_reference(master, original, bounds):
 
 
 def skill_shapes(master, name, templates):
-    # Fixed fields only, in projection column order. 4013 is data-only:
-    # no effect template below accepts a group using this condition.
+    # Fixed fields in projection order. Null slots refer to the verified group.
     if name == 'MasterSkillCondition':
         for target in range(3, 8):
             yield [3001, [], False, [target]]
@@ -57,7 +56,7 @@ def skill_shapes(master, name, templates):
             if values or type(positive) is not bool:
                 continue
             band = len(targets) == 1 and targets[0] in range(3, 8)
-            if band and kind in (3001, 5000):
+            if band and kind in (3001, 4013, 5000):
                 key = -kind if kind == 5000 and not positive else kind
                 for template in templates.get(name, {}).get(str(key), []):
                     yield [group if field is None else field for field in template]

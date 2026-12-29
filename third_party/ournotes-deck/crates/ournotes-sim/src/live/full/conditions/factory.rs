@@ -125,6 +125,7 @@ impl<'a> Factory<'a> {
             },
             4010 | 5020 => Checker::SameMemberLiveSkill(k as i32),
             5021 => Checker::SnapGekisouStart { previous: -1 },
+            4013 => Checker::Fixed(m.song_matches_band(c)?),
             4012 => {
                 let mut hit = false;
                 for i in 0..targets.len() {
@@ -226,7 +227,7 @@ impl<'a> Factory<'a> {
                     };
                     Ok(Some(if row.is_positive { checker } else { Checker::Not(Box::new(checker)) }))
                 }
-                0 | 7000 | 7010 | 7013 | 7020 | 7021 => self.one(cid, k),
+                0 | 4013 | 7000 | 7010 | 7013 | 7020 | 7021 => self.one(cid, k),
                 ty => Err(Error::Unsupported(format!("LUCK replay condition {ty}"))),
             }
         })

@@ -722,6 +722,8 @@ struct TableFile<T> {
 /// The master tables, in table order, with the id indexes the lookups need.
 #[derive(Clone, Debug, Default)]
 pub struct Master {
+    /// Verified metadata for the selected song. Empty means a published non-band song.
+    pub song_band_ids: Option<Vec<i64>>,
     pub member_cards: Vec<MemberCardRow>,
     pub support_cards: Vec<SupportCardRow>,
     pub member_card_levels: Vec<LevelRow>,
@@ -889,6 +891,18 @@ fn index_by<T>(name: &str, rows: &[T], id: impl Fn(&T) -> i64) -> Result<HashMap
 }
 
 impl Master {
+    /// Condition 4013 depends on song credit, never on the member or stage attribute.
+    pub fn song_matches_band(&self, condition: &SkillConditionRow) -> Result<bool, Error> {
+        let bands = self.song_band_ids.as_ref().ok_or_else(|| Error::Input("missing song band metadata".into()))?;
+        let [id] = condition.condition_target_ids.as_slice() else {
+            return Err(Error::Master("expected one band target".into()));
+        };
+        let target = self.skill_target(*id).filter(|t| t.band_id > 0)
+            .ok_or_else(|| Error::Master(format!("invalid song band target {id}")))?;
+        Ok(bands.contains(&target.band_id))
+    }
+
+
     /// Builds the master from table texts; `get(name)` returns the JSON of a table of [`TABLES`], or `None` for a
     /// table a synthetic master leaves empty. Files are checked for every table by [`crate::data::DeckData`].
     pub fn from_json_tables<'a>(get: impl Fn(&str) -> Option<&'a str>) -> Result<Master, Error> {
@@ -983,6 +997,7 @@ impl Master {
                 "MasterLiveGekisouRankingScoreBonus",
                 get("MasterLiveGekisouRankingScoreBonus"),
             )?,
+            song_band_ids: None,
             index: Index::default(),
         };
         m.reindex()?;

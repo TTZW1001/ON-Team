@@ -8,6 +8,17 @@ use std::path::Path;
 pub struct Source { meta: Value, sha: String }
 
 impl Source {
+    pub fn song_bands(&self, request:&Value) -> Result<Vec<i64>, Box<dyn std::error::Error>> {
+        let id=request["musicId"].as_i64().ok_or("歌曲编号无效")?;
+        let song=&self.meta["songs"][id.to_string()];
+        let primary=song["bandId"].as_i64().ok_or("缺少歌曲乐队资料")?;
+        if song["musicId"]!=id {return Err("歌曲乐队资料不匹配".into());}
+        if primary==0 && song["bandIds"].is_null() {return Ok(vec![]);}
+        let ids:Vec<i64>=serde_json::from_value(song["bandIds"].clone())?;
+        if !ids.contains(&primary) || ids.iter().any(|&v|v<=0) {return Err("歌曲乐队资料无效".into());}
+        Ok(ids)
+    }
+
     pub fn load(data:&DeckData,path:&str)->Result<Self,Box<dyn std::error::Error>> {
         let parent=Path::new(path).parent().ok_or("舞台资料位置无效")?;
         let bytes=std::fs::read(parent.join("metadata.json"))?;

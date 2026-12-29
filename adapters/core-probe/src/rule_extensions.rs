@@ -28,7 +28,6 @@ fn skill_shapes(name: &str, master: &Value, templates: &Value) -> Option<Vec<Val
     if name == "MasterSkillCondition" {
         for target in 3..=7 {
             shapes.push(json!([3001, [], false, [target]]));
-            // Data only. No supported effect shape uses a 4013 group.
             for positive in [true, false] {
                 shapes.push(json!([4013, [], positive, [target]]));
             }
@@ -56,7 +55,7 @@ fn skill_shapes(name: &str, master: &Value, templates: &Value) -> Option<Vec<Val
                 continue;
             }
             let band = ids.len() == 1 && matches!(ids[0].as_i64(), Some(3..=7));
-            if band && matches!(kind, 3001 | 5000) {
+            if band && matches!(kind, 3001 | 4013 | 5000) {
                 let key = if kind == 5000 && !positive { -kind } else { kind };
                 if let Some(patterns) = templates[name][key.to_string()].as_array() {
                     for pattern in patterns {

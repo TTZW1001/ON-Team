@@ -154,6 +154,20 @@ impl Env<'_> {
                 let v = v0.ok_or_else(no_value)?;
                 Out { yes: lo <= v, no: hi > v, impure: !self.life_rigid }
             }
+            4013 => {
+                let hit = m.song_matches_band(c)?;
+                Out { yes: hit, no: !hit, impure: false }
+            }
+            1020 => {
+                // At-or-below judgement. Keep both outcomes possible here: conversions
+                // are not closed yet. The simulator evaluates the actual frame.
+                for i in 0..c.condition_target_ids.len() {
+                    if !(1..=6).contains(&target(i)?.judgement) {
+                        return Err(Error::Unsupported("invalid judgement rank".into()));
+                    }
+                }
+                Out { yes: true, no: true, impure: false }
+            }
             4010 => Out { yes: true, no: true, impure: false },
             4011 => {
                 let v = v0.ok_or_else(no_value)?;

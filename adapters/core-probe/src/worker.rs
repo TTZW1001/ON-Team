@@ -6,6 +6,9 @@ use sha2::{Digest,Sha256};
 use std::{cell::Cell, collections::BTreeMap, io::{self, BufRead, Write}, time::{Duration, Instant}};
 
 const DATA: &str = "4c93af2bda304b2c9a6282f61703552c6cb4367655396542e8ce960bdd1ac643";
+// The public deck projection retains its upstream model identity. Pin the
+// independently built ON-Team simulator (including song-band conditions) too.
+const SIM_SOURCE:&str="0dc386e788ac2982d2c7147082f51b5ecec0b9aef9e53e5ba1a6c2a5a36cb08e";
 const MODEL: &str = "b66fb115dbd7e363a1a9e73a02a41a9dc26b246a576c2efef65d7002cad9e23a";
 const REVIEWED_RULES:&str=include_str!("../../reviewed-data-rules.json");
 #[path="rule_extensions.rs"] mod rule_extensions;
@@ -112,7 +115,7 @@ struct ScopedRoster {
 }
 
 fn load(source: &str, digest: String, baseline_path: Option<&String>) -> Result<LoadedData, Box<dyn std::error::Error>> {
-    if ournotes_sim::SOURCE_SHA256!=MODEL { return Err("计算模型未审核".into()); }
+    if ournotes_sim::SOURCE_SHA256!=SIM_SOURCE { return Err("计算模型未审核".into()); }
     // Compatibility checks do not decode the chart arrays into generic JSON
     // values. The typed DeckData loader owns chart validation and decoding.
     let mut fields: BTreeMap<String, &RawValue>=serde_json::from_str(source)?;
@@ -253,6 +256,8 @@ fn work(path:&str,baseline:Option<&String>,raw_snapshot:&str,request:Value,cache
     if request["operation"]=="validate" { return Ok(()); }
     if !ready { return Err("卡库有缺失或无效养成，请先更新卡库".into()); }
     let mode = &request["mode"];
+    let needs_bands=data.master.skill_conditions.iter().any(|c|c.condition_type==4013);
+    let source=if arena || needs_bands {Some(arena::Source::load(data,path)?)} else {None};
     if let Some(batch) = request.get("songBatch") {
         let entries = batch.as_array().filter(|b| (1..=500).contains(&b.len())).ok_or("歌曲批次无效")?;
         if entries.iter().any(|row| row["comparisonPass"]!=true || &row["mode"]!=mode
@@ -260,22 +265,34 @@ fn work(path:&str,baseline:Option<&String>,raw_snapshot:&str,request:Value,cache
             return Err("歌曲批次条件不一致".into());
         }
         if mode=="arena" {
-            let source=arena::Source::load(data,path)?;
+            let source=source.as_ref().unwrap();
             for (index, row) in entries.iter().enumerate() {
-                song(index, || arena_song(data,&source,s,row,Instant::now()));
+                song(index, || arena_song(data,source,s,row,Instant::now()));
             }
         } else {
             let data=&*data;
             worker_threads::for_each(entries.len(),worker_threads::count(),|index| {
-                song(index, || live(data,event_items,s,&entries[index],Instant::now(),&boost_counts,&challenge_counts,1));
+                song(index, || {
+                    let row=&entries[index];
+                    // Parallel songs cannot share mutable condition context.
+                    let mut scoped;
+                    let input=if let Some(source)=&source {
+                        let chart=data.data_chart(row["scoreId"].as_i64().ok_or("谱面编号无效")?).ok_or("缺少谱面")?;
+                        scoped=DeckData{master:data.master.clone(),charts:vec![chart.clone()],
+                            provenance:data.provenance.clone(),sha256:data.sha256.clone()};
+                        scoped.master.song_band_ids=Some(source.song_bands(row)?);
+                        &scoped
+                    } else {data};
+                    live(input,event_items,s,row,Instant::now(),&boost_counts,&challenge_counts,1)
+                });
             });
         }
         return Ok(());
     }
     if mode=="arena" {
-        let source=arena::Source::load(data,path)?;
-        return arena_song(data,&source,s,&request,start);
+        return arena_song(data,source.as_ref().unwrap(),s,&request,start);
     }
+    if let Some(source)=source {data.master.song_band_ids=Some(source.song_bands(&request)?);}
     live(data,event_items,s,&request,start,&boost_counts,&challenge_counts,worker_threads::count())
 }
 
@@ -288,6 +305,7 @@ fn song(index:usize, calculate:impl FnOnce()->Result<(),Box<dyn std::error::Erro
 }
 
 fn arena_song(data:&mut DeckData,source:&arena::Source,s:&Value,row:&Value,start:Instant)->Result<(),Box<dyn std::error::Error>> {
+    data.master.song_band_ids=Some(source.song_bands(row)?);
     // The rotation temporarily overrides only the selected song's fields.
     let original=data.master.live_musics.iter().position(|music| row["musicId"]==music.id)
         .map(|i|(i,data.master.live_musics[i].clone()));
