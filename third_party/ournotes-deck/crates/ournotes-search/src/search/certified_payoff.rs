@@ -655,7 +655,7 @@ mod tests {
     }
 
     #[test]
-    fn undefined_items_and_native_reward_wrapping_are_not_replaced_with_guessed_values() {
+    fn undefined_items_are_rejected_and_large_settled_rewards_are_preserved() {
         let mut data = fixture();
         let item = Metric::RankedEventItems { event_id: 7, resource_type: 4, resource_id: 88 };
         set_column(&mut data, "MasterLiveEventReward", &mut |row| row["_probability"] = json!(9999));
@@ -663,7 +663,7 @@ mod tests {
         set_column(&mut data, "MasterLiveEventPoint", &mut |row| {
             row["_value"] = json!(i64::from(i32::MAX));
         });
-        // Native value*10000 wraps before division even with no deck bonus. Preserve that signed payoff.
+        // The scaled product may exceed Int32 while the final reward still fits.
         let map = invoke(
             &data,
             Scenario::Free(10),
@@ -673,6 +673,6 @@ mod tests {
             true,
         )
         .unwrap();
-        assert_eq!(lookup(&map, 0), -1);
+        assert_eq!(lookup(&map, 0), i128::from(i32::MAX));
     }
 }

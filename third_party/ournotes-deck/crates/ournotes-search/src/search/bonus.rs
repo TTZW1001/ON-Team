@@ -1,6 +1,5 @@
-//! The event-bonus arithmetic the payoff bounds share: audited native products and card-bonus sums, and the largest
-//! bonus a team can reach. Every value is a nonnegative Int32 unless a function says otherwise; the audits refuse a
-//! computation whose native intermediate would leave that range, so a bound never wraps into a smaller number.
+//! Payoff bounds require nonnegative Int32 inputs and settled rewards.
+//! Scaled intermediate products are wide, as in the simulator.
 use ournotes_sim::{
     Error,
     event::{self, EventCard},
@@ -21,16 +20,16 @@ pub(super) fn nonnegative_i32(value: i64) -> Result<i64, Error> {
     }
 }
 
-/// Audit the native order `value * (bonus + 10000) * rate / 10000`.
-/// The first product must fit even when the final rate is zero.
 pub(super) fn point_product(value: i64, bonus: i64, rate: i64) -> Result<i128, Error> {
     nonnegative_i32(value)?;
     nonnegative_i32(bonus)?;
     nonnegative_i32(rate)?;
     let base = nonnegative_i32(bonus.checked_add(10000).ok_or_else(|| unavailable("bonus overflow"))?)?;
-    let first = nonnegative_i32(value.checked_mul(base).ok_or_else(|| unavailable("first product overflow"))?)?;
-    let last = nonnegative_i32(first.checked_mul(rate).ok_or_else(|| unavailable("second product overflow"))?)?;
-    Ok(i128::from(last / 10000))
+    let amount = i128::from(value) * i128::from(base) * i128::from(rate) / 10000;
+    if amount > i128::from(i32::MAX) {
+        return Err(unavailable("settled reward overflow"));
+    }
+    Ok(amount)
 }
 
 /// Challenge-point earnings have no event bonus or 10000-scale intermediate.
@@ -87,10 +86,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn native_intermediate_wrapping_is_refused_even_at_zero_rate() {
-        assert!(point_product(i64::from(i32::MAX), 0, 0).is_err());
+    fn wide_products_require_representable_settled_rewards() {
+        assert_eq!(point_product(6400, 37800, 8).unwrap(), 244736);
+        assert_eq!(point_product(i64::from(i32::MAX), 0, 0).unwrap(), 0);
         assert!(point_product(1, i64::from(i32::MAX), 0).is_err());
-        assert!(point_product(1, 0, i64::from(i32::MAX)).is_err());
+        assert_eq!(point_product(1, 0, i64::from(i32::MAX)).unwrap(), i128::from(i32::MAX));
+        assert!(point_product(2, 0, i64::from(i32::MAX)).is_err());
         assert!(point_product(-1, 0, 1).is_err());
         assert_eq!(point_product(100, 20000, 0).unwrap(), 0);
         assert_eq!(challenge_product(i64::from(i32::MAX), 1).unwrap(), i128::from(i32::MAX));

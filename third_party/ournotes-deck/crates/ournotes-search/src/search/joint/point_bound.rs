@@ -708,18 +708,14 @@ impl PointBound {
             domain.members().iter().map(|&m| (pool.members[m].character_id, member[m])),
             &snap,
         );
-        let multiplier = rate
-            .checked_mul(values.iter().copied().max().unwrap_or(0))
-            .ok_or_else(|| unavailable("PT product overflow"))?;
-        let base = maximum_bonus + 10000;
-        if (challenge_points && multiplier > i32::MAX as i64)
-            || (!challenge_points
-                && (base > i32::MAX as i64
-                    || base.checked_mul(rate).is_none_or(|v| v > i32::MAX as i64)
-                    || base.checked_mul(multiplier).is_none_or(|v| v > i32::MAX as i64)))
-        {
-            return Err(unavailable("PT intermediate wrapping requires exhaustive fallback"));
+        let maximum_value = values.iter().copied().max().unwrap_or(0);
+        if challenge_points {
+            crate::search::bonus::challenge_product(maximum_value, rate)?;
+        } else {
+            crate::search::bonus::point_product(maximum_value, maximum_bonus, rate)?;
         }
+        // Both factors have been checked to be nonnegative Int32 values.
+        let multiplier = maximum_value * rate;
         // Score-tier hulls require a certified nonnegative score domain and, for
         // multiplayer, a declared nonnegative room-score mapping. A signed score
         // domain uses the maximum defined reward over the native rank domain.

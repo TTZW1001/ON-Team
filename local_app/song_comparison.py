@@ -171,6 +171,10 @@ def run(app, job, report, params, message):
         batch_problem = None
         decided = threading.Event() if stop_at is not None else None
 
+        # A stop interrupts the entire worker. Include queued songs as well
+        # as active ones so one low bound cannot abort an unrelated search.
+        pending = {p['musicId'] for p in requests} if decided is not None else set()
+
         def record_upper(current, search):
             wire = search.get('objectiveUpperExact')
             if not use_bounds or not wire:
@@ -178,8 +182,10 @@ def run(app, job, report, params, message):
             ceiling = fraction(wire)
             music_id = current['musicId']
             upper_bounds[music_id] = min(upper_bounds.get(music_id, ceiling), ceiling)
-            if decided is not None and ceiling <= stop_at:
-                decided.set()
+            if decided is not None and ceiling <= stop_at and 'bestTeam' in rows.get(music_id, {}):
+                pending.discard(music_id)
+                if not pending:
+                    decided.set()
 
         def commit(index):
             nonlocal visited, nodes
@@ -219,8 +225,11 @@ def run(app, job, report, params, message):
                                    'musicId': p['musicId'], 'stage': phase, 'round': round_number}, search=None)
                         job.pop('arenaProgress', None)
                 case 'songEnd':
+                    pending.discard(current['musicId'])
                     commit(index)
                     done += 1
+                    if decided is not None and not pending and done < len(requests):
+                        decided.set()
                     with app.lock:
                         job['songProgress']['done'] = offset + done
                         job['partialTeams'] = leaders()
@@ -281,7 +290,7 @@ def run(app, job, report, params, message):
                     commit(index)
         if reason=='boundReached':
             with app.lock:
-                job['songProgress']['done'] = offset + 1
+                job['songProgress']['done'] = offset + len(requests)
             return 'exited'
         return reason
 
@@ -342,13 +351,18 @@ def run(app, job, report, params, message):
         if requests:
             stats['refinePasses'] += 1
             if use_bounds and allowance==0:
-                for offset, request in enumerate(requests):
+                for offset in range(0, len(requests), parallel):
                     ranked_now = ordered(rows)
-                    leader = score_bounds(ranked_now[0]['bestTeam'],goal)[0] if ranked_now else None
-                    row = rows.get(request['musicId'])
-                    if row and 'bestTeam' in row and leader is not None and settled(row,leader):
+                    leader = score_bounds(ranked_now[0]['bestTeam'], goal)[0] if ranked_now else None
+                    wave = []
+                    for request in requests[offset:offset + parallel]:
+                        row = rows.get(request['musicId'])
+                        if row and 'bestTeam' in row and leader is not None and settled(row, leader):
+                            continue
+                        wave.append(request)
+                    if not wave:
                         continue
-                    reason = batch([request], 'standard', 'refine', deadline, index,
+                    reason = batch(wave, 'standard', 'refine', deadline, index,
                                    stop_at=leader, offset=offset, total=len(requests))
                     if stopped() or reason in ('sceneExpired', 'memoryLimit', 'failed'):
                         break

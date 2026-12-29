@@ -1,4 +1,4 @@
-"""Unlimited live budgets and serial all-song scheduling boundaries."""
+"""Unlimited live budgets and parallel all-song scheduling boundaries."""
 import json,threading,unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -69,7 +69,10 @@ class UnlimitedLiveTests(unittest.TestCase):
         self.assertNotIn('screenRank',manual)
         with self.assertRaises(InputError):
             c.normalize(value, SimpleNamespace(now=lambda: None, uncertainty=0))
-    def schedule(self, mode, responder, *, count=2, budget=0, extra=None):
+
+
+class SongScheduleTests(unittest.TestCase):
+    def schedule(self, mode, responder, *, count=2, budget=0, extra=None, threads=None):
         requests, messages = [], []
         job = {'_cancel':threading.Event(), 'notices':[]}
         songs = [dict(mode=mode, musicId=i, scoreId=i, arenaAutoCompare=bool((extra or {}).get("arenaAutoCompare"))) for i in range(1,count+1)]
@@ -87,6 +90,8 @@ class UnlimitedLiveTests(unittest.TestCase):
             return {'reason':'exited'}
 
         app = SimpleNamespace(closing=False, lock=threading.RLock(), execute=execute)
+        if threads:
+            app.compute_worker = SimpleNamespace(threads=threads)
         params = dict(mode=mode, candidateSongs=songs, omittedSongs=[], budgetMs=budget,
                       goal='score', difficulty='EXPERT', **(extra or {}))
         metrics = run(app, job, {}, params, messages.append)
@@ -112,6 +117,21 @@ class UnlimitedLiveTests(unittest.TestCase):
                 self.assertEqual([t['musicId'] for t in messages[0]['teams']],list(range(12,2,-1)))
                 self.assertEqual(messages[0]['search']['optimality'],'proven')
                 self.assertEqual(metrics['screenedSongs'],12)
+
+    def test_parallel_bound_does_not_drop_queued_winner(self):
+        def respond(row, send, job):
+            if row['budgetMs']:
+                send(self.score_result(row))
+            elif row['musicId'] == 3:
+                send({'type':'progress','search':{'objectiveUpperExact':{'numerator':'3','denominator':'1'}}})
+            else:
+                result = self.score_result(row, proven=True)
+                result['teams'][0]['meanScoreExact']['numerator'] = str(7 + row['musicId'])
+                send(result)
+        requests, messages, _ = self.schedule('free', respond, count=3, threads=2)
+        self.assertEqual([[r['musicId'] for r in wave] for wave in requests[3:]], [[3, 2], [1]])
+        self.assertEqual(messages[0]['teams'][0]['musicId'], 2)
+        self.assertEqual(messages[0]['search']['optimality'], 'proven')
 
     def test_global_bounds_skip_a_loser_and_end_its_deep_search(self):
         def wire(numerator,denominator=1):

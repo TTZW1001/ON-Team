@@ -8,7 +8,7 @@ use std::{cell::Cell, collections::BTreeMap, io::{self, BufRead, Write}, time::{
 const DATA: &str = "4c93af2bda304b2c9a6282f61703552c6cb4367655396542e8ce960bdd1ac643";
 // The public deck projection retains its upstream model identity. Pin the
 // independently built ON-Team simulator (including song-band conditions) too.
-const SIM_SOURCE:&str="0dc386e788ac2982d2c7147082f51b5ecec0b9aef9e53e5ba1a6c2a5a36cb08e";
+const SIM_SOURCE:&str="74e8fe870df77bc3051a880bea1b5be9926c1644259a1a1242eba4ffcf48e894";
 const MODEL: &str = "b66fb115dbd7e363a1a9e73a02a41a9dc26b246a576c2efef65d7002cad9e23a";
 const REVIEWED_RULES:&str=include_str!("../../reviewed-data-rules.json");
 #[path="rule_extensions.rs"] mod rule_extensions;

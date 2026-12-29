@@ -180,7 +180,8 @@ fn every_rank_checks_native_products_before_resource_filtering_or_zero_rate() {
                 }
             });
             set_column(&mut data, "MasterLiveMusicBoostBonus", &mut |row| row["_liveMusicRewardRate"] = json!(rate));
-            assert!(compile(&data, (0, 30), true).is_err(), "count={count}, rate={rate}");
+            let valid_zero = count == i64::from(i32::MAX) && rate == 0;
+            assert_eq!(compile(&data, (0, 30), true).is_ok(), valid_zero, "count={count}, rate={rate}");
             compile(&data, (0, 9), true).unwrap();
         }
     }

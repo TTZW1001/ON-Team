@@ -28,7 +28,7 @@ class ComputeWorker:
         self.command = [str(binary), *args, '--session']
         self.directory = Path(directory)
         self.arena_threads = parallelism()
-        self.threads = min(self.arena_threads, 4)
+        self.threads = self.arena_threads
         self.lock = threading.Lock()
         self.closed = False
         self.reading = False

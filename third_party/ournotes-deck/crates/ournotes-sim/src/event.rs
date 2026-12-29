@@ -314,20 +314,28 @@ pub fn music_score_challenge_point(master: &Master, rank: i64) -> Option<i64> {
     master.live_challenge_points.iter().find(|r| r.score_rank == rank).map(|r| r.value)
 }
 
-/// Event points of one live for one event: `((bonus + 10000) * rate * value) / 10000` with 32-bit wrapping
-/// products and truncating division.
+/// ON-Team estimates rewards with a wide product. Only the settled amount
+/// has to fit the counter. Keep truncation after both multiplications.
 pub fn live_event_point(bonus_10000: i32, event_point_rate: i64, value: i64) -> i32 {
-    bonus_10000.wrapping_add(10000).wrapping_mul(event_point_rate as i32).wrapping_mul(value as i32) / 10000
+    let product = (i128::from(value) * i128::from(event_point_rate))
+        .saturating_mul(i128::from(bonus_10000) + 10000);
+    (product / 10000).clamp(i128::from(i32::MIN), i128::from(i32::MAX)) as i32
 }
 
-/// Event points of a challenge live: `(value * rate * (bonus + 10000)) / 10000` (32-bit).
 pub fn challenge_live_event_point_count(bonus_10000: i32, event_point_rate: i64, value: i64) -> i32 {
-    (value as i32).wrapping_mul(event_point_rate as i32).wrapping_mul(bonus_10000.wrapping_add(10000)) / 10000
+    live_event_point(bonus_10000, event_point_rate, value)
 }
 
-/// Event item amount: `(count * (bonus + 10000) * rate) / 10000` (32-bit).
 pub fn event_item_amount(resource_count: i64, item_bonus_10000: i32, reward_rate: i64) -> i32 {
-    (resource_count as i32).wrapping_mul(item_bonus_10000.wrapping_add(10000)).wrapping_mul(reward_rate as i32) / 10000
+    live_event_point(item_bonus_10000, reward_rate, resource_count)
+}
+
+#[test]
+fn high_bonus_rewards_scale_before_narrowing() {
+    assert_eq!(event_item_amount(6400, 37800, 8), 244736);
+    assert_eq!(challenge_live_event_point_count(26000, 8, 5750), 165600);
+    assert_eq!(live_event_point(37800, 8, 6400), 244736);
+    assert_eq!(event_item_amount(3, 5000, 3), 13);
 }
 
 /// Adds points to an event counter (0 adds nothing).
@@ -532,7 +540,7 @@ pub fn apply_skip_event_counters(
             continue;
         };
         let bonus = event_point_bonus_10000(&[event_effects(master, eid)], members, snaps)?;
-        let p = (value as i32).wrapping_mul(bonus.wrapping_add(10000)).wrapping_mul(event_point_rate) / 10000;
+        let p = live_event_point(bonus, i64::from(event_point_rate), value);
         let l = &mut local[li];
         l.added.push(p);
         l.points = add_event_point_count(l.points, p);

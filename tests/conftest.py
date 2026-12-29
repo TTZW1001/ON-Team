@@ -26,6 +26,8 @@ def pytest_collection_modifyitems(items):
     for item in items:
         module=item.path.stem
         required=REPLAY.get(module, [])
+        if module == 'test_unlimited_live' and item.cls.__name__ == 'SongScheduleTests':
+            required = []
         if module=='test_p5' and item.name.startswith('test_pinned_decoders'):
             required=['research/growth-exporter/windows-alpha3/ournotes-growth-windows-x64/tools/growth_levels.py']
         if module=='test_p3_updates' and item.name=='test_actual_public_update_and_alias_evidence':
